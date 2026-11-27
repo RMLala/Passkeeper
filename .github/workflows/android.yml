@@ -1,0 +1,105 @@
+name: Passkeeper Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: passkeeper-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate source and standalone
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Environment diagnostics
+        run: |
+          echo "Runner: $RUNNER_OS"
+          node --version
+          npm --version
+          java -version
+          git --version
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Tests
+        run: npm test
+      - name: Build standalone and web
+        run: npm run build
+      - name: Upload standalone
+        uses: actions/upload-artifact@v4
+        with:
+          name: passkeeper-standalone-html
+          path: Passkeep-Standalone.html
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    name: Android ${{ matrix.flavor }} / ${{ matrix.buildType }}
+    runs-on: ubuntu-latest
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [api23, api29]
+        buildType: [debug, release]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Environment diagnostics
+        run: |
+          echo "Runner: $RUNNER_OS"
+          node --version
+          npm --version
+          java -version
+          git --version
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Node dependencies
+        run: npm ci
+      - name: Build web assets
+        run: npm run build
+      - name: Add Android platform
+        run: npx cap add android
+      - name: Sync Capacitor
+        run: npx cap sync android
+      - name: Configure flavors and signing
+        run: node scripts/configure-android.mjs
+        env:
+          PASSKEEP_STORE_FILE: ${{ secrets.PASSKEEP_STORE_FILE }}
+          PASSKEEP_STORE_PASSWORD: ${{ secrets.PASSKEEP_STORE_PASSWORD }}
+          PASSKEEP_KEY_ALIAS: ${{ secrets.PASSKEEP_KEY_ALIAS }}
+          PASSKEEP_KEY_PASSWORD: ${{ secrets.PASSKEEP_KEY_PASSWORD }}
+      - name: Gradle build
+        working-directory: android
+        run: |
+          ./gradlew --version
+          ./gradlew --no-daemon --stacktrace --warning-mode all ${{ matrix.flavor }}${{ matrix.buildType == 'debug' && 'Debug' || 'Release' }} assemble${{ matrix.buildType == 'debug' && 'Debug' || 'Release' }}
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Passkeeper-${{ matrix.flavor }}-${{ matrix.buildType }}-apk
+          path: android/app/build/outputs/apk/${{ matrix.flavor }}/${{ matrix.buildType }}/*.apk
+          if-no-files-found: error
+          retention-days: 14
