@@ -13,6 +13,14 @@ window.PasskeepFiles = {
     if (!window.Capacitor?.isNativePlatform?.()) throw new Error('Copie native indisponible.');
     return await NativeBackupSave.copyText({ text: String(text ?? '') });
   },
+  async openBackup() {
+    if (!window.Capacitor?.isNativePlatform?.()) throw new Error('Sélecteur Android indisponible.');
+    const picked = await NativeBackupSave.openBackup();
+    const decoded = atob(picked.data || '');
+    const bytes = new Uint8Array(decoded.length);
+    for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
+    return { name: picked.name || 'Sauvegarde Passkeep', text: new TextDecoder('utf-8').decode(bytes) };
+  },
   async save(blob, name) {
     if (!window.Capacitor?.isNativePlatform?.()) throw new Error('Enregistrement natif indisponible.');
     const data = await new Promise((resolve, reject) => {
