@@ -39,6 +39,15 @@ jobs:
         run: npm test
       - name: Build standalone and web
         run: npm run build
+      - name: Package source archive
+        run: zip -r -9 Passkeeper-v1.1.4-Source.zip . -x './.git/*' './node_modules/*' './android/*' './dist/*'
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: passkeeper-source-project
+          path: Passkeeper-v1.1.4-Source.zip
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload standalone
         uses: actions/upload-artifact@v4
         with:
