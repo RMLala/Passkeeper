@@ -204,7 +204,7 @@ jobs:
           Physical-device clipboard and real Google Drive end-to-end restore were not tested.
           EOF
           (cd "$D" && find ANDROID SOURCE HTML QA -type f -print0 | sort -z | xargs -0 sha256sum > QA/Passkeeper-v1.1.5-SHA256SUMS.txt)
-          zip -r -9 /tmp/Passkeeper-v1.1.5-Complete-Delivery.zip "$D" >/dev/null
+          (cd "$D" && zip -r -9 /tmp/Passkeeper-v1.1.5-Complete-Delivery.zip ANDROID SOURCE HTML QA >/dev/null)
           (cd "$D" && zip -r -9 /tmp/Passkeeper-v1.1.5-Android-Debug-API23-API29.zip ANDROID/DEBUG >/dev/null)
           (cd "$D" && zip -r -9 /tmp/Passkeeper-v1.1.5-Android-Release-Signed-API23-API29.zip ANDROID/RELEASE >/dev/null)
           (cd "$D" && zip -r -9 /tmp/Passkeeper-v1.1.5-Complete-Release-Package.zip SOURCE HTML ANDROID/RELEASE QA >/dev/null)
