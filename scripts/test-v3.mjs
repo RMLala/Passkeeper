@@ -95,6 +95,7 @@ assert.match(html, /data-action="copy"[^>]*title="Copier le mot de passe"/, 'Ent
 assert.match(html, /async function chooseBackupFile\(source='local'\)/, 'Restore must support the Android native file picker');
 assert.match(html, /window.PasskeepFiles\?\.openBackup/, 'Native restore picker must be connected to UI');
 assert.match(html, /driveRestore.*chooseBackupFile\('drive'\)/, 'Google Drive restore must open a file chooser');
+assert.match(html, /backupPickerSource==='drive'.*driveStatus/, 'Browser file selection must show feedback for Google Drive restore');
 assert.match(html, /driveBackup.*window.PasskeepFiles\?\.save/, 'Drive backup must invoke Android SAF save destination');
 assert.match(html, /Le coffre actuel est conservé/, 'Restore failures must explicitly protect the current vault');
 console.log('Passkeep AppForge V3 static checks passed.');
