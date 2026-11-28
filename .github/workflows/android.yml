@@ -111,7 +111,7 @@ jobs:
 
   android-release:
     name: Android ${{ matrix.api }} Signed Release
-    needs: [validate, signing-check]
+    needs: [validate, signing-check, android-debug]
     if: needs.signing-check.outputs.ready == 'true'
     runs-on: ubuntu-latest
     strategy:
