@@ -45,6 +45,10 @@ const pluginJava = `package com.passkeep.app;
 import android.content.Intent;
 import android.net.Uri;
 import java.io.OutputStream;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -68,6 +72,39 @@ public class PasskeepBackupSavePlugin extends Plugin {
     } catch (Exception ex) {
       call.reject("Copie dans le presse-papiers impossible : " + ex.getMessage(), ex);
     }
+  }
+  @PluginMethod
+  public void openBackup(PluginCall call) {
+    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+    intent.addCategory(Intent.CATEGORY_OPENABLE);
+    intent.setType("*/*");
+    intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/octet-stream", "application/json", "application/vnd.passkeep.backup+json", "text/plain"});
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    startActivityForResult(call, intent, "handleOpenBackup");
+  }
+  @ActivityCallback
+  private void handleOpenBackup(PluginCall call, ActivityResult result) {
+    if (call == null) return;
+    if (result.getResultCode() != android.app.Activity.RESULT_OK || result.getData() == null) {
+      call.reject("Sélection annulée.");
+      return;
+    }
+    try {
+      Uri uri = result.getData().getData();
+      String name = "Sauvegarde Passkeep";
+      Cursor cursor = getContext().getContentResolver().query(uri, null, null, null, null);
+      if (cursor != null) {
+        try { if (cursor.moveToFirst()) { int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (idx >= 0) name = cursor.getString(idx); } }
+        finally { cursor.close(); }
+      }
+      try (InputStream in = getContext().getContentResolver().openInputStream(uri); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+        if (in == null) throw new IllegalStateException("Fichier inaccessible");
+        byte[] buffer = new byte[8192]; int read;
+        while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+        String encoded = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
+        call.resolve(new com.getcapacitor.JSObject().put("name", name).put("data", encoded));
+      }
+    } catch (Exception ex) { call.reject("Lecture de la sauvegarde impossible : " + ex.getMessage(), ex); }
   }
   @PluginMethod
   public void saveFile(PluginCall call) {
