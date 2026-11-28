@@ -36,11 +36,11 @@ jobs:
       - name: Build standalone
         run: npm run build
       - name: Package source
-        run: zip -r -9 Passkeeper-v1.1.4-Source.zip . -x './.git/*' './node_modules/*' './android/*' './dist/*'
+        run: zip -r -9 /tmp/Passkeeper-v1.1.4-Source.zip . -x './.git/*' './node_modules/*' './android/*' './dist/*'
       - uses: actions/upload-artifact@v4
         with:
           name: Passkeeper-v1.1.4-Source
-          path: Passkeeper-v1.1.4-Source.zip
+          path: /tmp/Passkeeper-v1.1.4-Source.zip
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4
