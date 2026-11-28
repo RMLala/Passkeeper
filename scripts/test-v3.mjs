@@ -17,7 +17,7 @@ assert.match(html, /window\.PasskeepFiles\.copy/, 'Password copy helper must use
 
 assert.match(html, /window\.PasskeepFiles\.save\(blob,name\)/, 'Backup save action must use the native file-save bridge');
 assert.match(html, /Échec de sauvegarde/, 'Backup save must report failures instead of claiming success');
-assert.match(html,/data-action="copy"[^>]*>[\s\S]*?<span>Copier<\/span>/,'Visible copy password action must have a text label');
+assert.match(html,/data-action="copy"[^>]*>[\s\S]*?<span>Copier mot de passe<\/span>/,'Visible copy password action must have a text label');
 assert.match(html, /^<!doctype html>/i, 'Passkeep must remain a standalone HTML document');
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
 assert.equal(scripts.length, 1, 'Expected one embedded application script');
@@ -29,7 +29,7 @@ assert.ok(html.includes('Aperçu de l’import'), 'Import preview must be presen
 assert.ok(html.includes('Aperçu de restauration'), 'Restore preview must be present');
 assert.ok(html.includes('Fusionner uniquement'), 'Restore must offer merge');
 assert.ok(html.includes('safeCell=v=>'), 'Excel export must mitigate formula injection');
-assert.ok(html.includes('Version 1.1.4'), 'Version must be bumped');
+assert.ok(html.includes('Version 1.1.5'), 'Version must be bumped');
 assert.match(html, /data-action=\"favorite\"/, 'Vault records must support favorites');
 assert.match(html, /__favorites/, 'Favorites filter must be available');
 assert.match(html, /data-stat=\"weak\"/, 'Statistics must open drilldown details');
@@ -65,7 +65,7 @@ assert.doesNotMatch(html, /accounts\.google\.com\/gsi|googleapis\.com\/drive|goo
 assert.doesNotMatch(html, /serviceWorker\.register|navigator\.serviceWorker\.register/i, 'PWA/service worker registration is not allowed');
 assert.doesNotMatch(html, /AIza[A-Za-z0-9_-]{25,}|ghp_[A-Za-z0-9]{20,}/, 'Possible hard-coded secret detected');
 const androidConfigScript = await readFile(new URL('../scripts/configure-android.mjs', import.meta.url), 'utf8');
-assert.ok(androidConfigScript.includes('versionName "1.1.4"'), 'Android APK version must match 1.1.4');
+assert.ok(androidConfigScript.includes('versionName "1.1.5"'), 'Android APK version must match 1.1.4');
 const sdk = await readFile(new URL('../cloud/appforge-cloud-sync.js', import.meta.url), 'utf8');
 assert.ok(sdk.includes('https://appforge-license-api.lalainaadclick.workers.dev'), 'The shared Cloud SDK must default to the central Worker');
 assert.match(html, /function deviceId\(\)/, 'License and Cloud requests must use a stable installation ID');
@@ -87,7 +87,15 @@ assert.match(standalone,/statgrid\{grid-template-columns:repeat\(2,minmax\(0,1fr
 assert.match(html,/data:image\/svg\+xml/,'HTML app must have a custom favicon');
 assert.match(androidConfigOld,/ic_passkeep_foreground\.xml/,'Android configuration must create the custom launcher icon');
 assert.match(html,/async function copyToClipboard\(text\)/,'Clipboard copy must include a robust fallback for Android WebView');
-assert.match(html,/await copyToClipboard\(x\.password\|\|''\)/,'Password-copy action must use clipboard fallback');
+assert.match(html,/await copyToClipboard\(x\.password\)/,'Password-copy action must use clipboard fallback');
 assert.match(standalone,/async function copyToClipboard\(text\)/,'Standalone clipboard copy fallback must be included');
 assert.match(html,/dialogue|partage\/enregistrement|Download\/Backup/i,'Backup fallback must explain the Android save/share dialog');
+assert.match(html, /data-action="copyUser"/, 'Entry cards must expose a visible copy-username action');
+assert.match(html, /data-action="copy"[^>]*title="Copier le mot de passe"/, 'Entry cards must expose copy-password action');
+assert.match(html, /async function chooseBackupFile\(source='local'\)/, 'Restore must support the Android native file picker');
+assert.match(html, /window.PasskeepFiles\?\.openBackup/, 'Native restore picker must be connected to UI');
+assert.match(html, /driveRestore.*chooseBackupFile\('drive'\)/, 'Google Drive restore must open a file chooser');
+assert.match(html, /backupPickerSource==='drive'.*driveStatus/, 'Browser file selection must show feedback for Google Drive restore');
+assert.match(html, /driveBackup.*window.PasskeepFiles\?\.save/, 'Drive backup must invoke Android SAF save destination');
+assert.match(html, /Le coffre actuel est conservé/, 'Restore failures must explicitly protect the current vault');
 console.log('Passkeep AppForge V3 static checks passed.');
