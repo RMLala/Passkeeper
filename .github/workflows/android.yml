@@ -36,16 +36,16 @@ jobs:
       - name: Build standalone
         run: npm run build
       - name: Package source
-        run: zip -r -9 /tmp/Passkeeper-v1.1.4-Source.zip . -x './.git/*' './node_modules/*' './android/*' './dist/*'
+        run: zip -r -9 /tmp/Passkeeper-v1.1.5-Source.zip . -x './.git/*' './node_modules/*' './android/*' './dist/*'
       - uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.1.4-Source
-          path: /tmp/Passkeeper-v1.1.4-Source.zip
+          name: Passkeeper-v1.1.5-Source
+          path: /tmp/Passkeeper-v1.1.5-Source.zip
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.1.4-Standalone
+          name: Passkeeper-v1.1.5-Standalone
           path: Passkeep-Standalone.html
           if-no-files-found: error
           retention-days: 14
@@ -82,7 +82,7 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace assemble${{ matrix.api == 'api23' && 'Api23' || 'Api29' }}Debug
       - uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.1.4-${{ matrix.api }}-Debug
+          name: Passkeeper-v1.1.5-${{ matrix.api }}-Debug
           path: android/app/build/outputs/apk/${{ matrix.api }}/debug/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -162,7 +162,7 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.1.4-${{ matrix.api }}-Signed-Release
+          name: Passkeeper-v1.1.5-${{ matrix.api }}-Signed-Release
           path: android/app/build/outputs/apk/${{ matrix.api }}/release/*.apk
           if-no-files-found: error
           retention-days: 14
