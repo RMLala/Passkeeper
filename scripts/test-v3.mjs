@@ -100,7 +100,11 @@ assert.match(html, /driveBackup.*window.PasskeepFiles\?\.save/, 'Drive backup mu
 assert.match(html, /Le coffre actuel est conservé/, 'Restore failures must explicitly protect the current vault');
 console.log('Passkeep AppForge V3 static checks passed.');
 
-assert.ok(html.includes('id="cloudRestoreNow"'), 'Cloud restore must be available on demand');\nassert.ok(html.includes('id="cloudReadSnapshot"'), 'Cloud remote snapshot metadata read must be available');\nassert.ok(html.includes('getRemoteSnapshot'), 'Cloud metadata read must use the SDK');\nassert.ok(html.includes('cloudRemoteInfo'), 'Cloud remote snapshot status must be displayed');\nassert.match(html, /cloud-icon-btn/, 'Cloud and license controls must be compact icon buttons with tooltip titles');
+assert.ok(html.includes('id="cloudRestoreNow"'), 'Cloud restore must be available on demand');
+assert.ok(html.includes('id="cloudReadSnapshot"'), 'Cloud remote snapshot metadata read must be available');
+assert.ok(html.includes('getRemoteSnapshot'), 'Cloud metadata read must use the SDK');
+assert.ok(html.includes('cloudRemoteInfo'), 'Cloud remote snapshot status must be displayed');
+assert.match(html, /cloud-icon-btn/, 'Cloud and license controls must be compact icon buttons with tooltip titles');
 assert.ok(html.includes('id="cloudDeleteSnapshot"'), 'Cloud snapshot deletion must be available');
 assert.ok(html.includes('id="cloudPauseToggle"'), 'Cloud sync must be pausable');
 assert.ok(html.includes('deleteRemoteSnapshot'), 'Cloud deletion must use Worker API');
