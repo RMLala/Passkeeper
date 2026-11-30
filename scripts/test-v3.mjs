@@ -29,7 +29,7 @@ assert.ok(html.includes('Aperçu de l’import'), 'Import preview must be presen
 assert.ok(html.includes('Aperçu de restauration'), 'Restore preview must be present');
 assert.ok(html.includes('Fusionner uniquement'), 'Restore must offer merge');
 assert.ok(html.includes('safeCell=v=>'), 'Excel export must mitigate formula injection');
-assert.ok(html.includes('Version 1.1.5'), 'Version must be bumped');
+assert.ok(html.includes('Version 1.1.6'), 'Version must be bumped');
 assert.match(html, /data-action=\"favorite\"/, 'Vault records must support favorites');
 assert.match(html, /__favorites/, 'Favorites filter must be available');
 assert.match(html, /data-stat=\"weak\"/, 'Statistics must open drilldown details');
@@ -99,3 +99,10 @@ assert.match(html, /backupPickerSource==='drive'.*driveStatus/, 'Browser file se
 assert.match(html, /driveBackup.*window.PasskeepFiles\?\.save/, 'Drive backup must invoke Android SAF save destination');
 assert.match(html, /Le coffre actuel est conservé/, 'Restore failures must explicitly protect the current vault');
 console.log('Passkeep AppForge V3 static checks passed.');
+
+assert.ok(html.includes('id="cloudRestoreNow"'), 'Cloud restore must be available on demand');
+assert.ok(html.includes('id="cloudDeleteSnapshot"'), 'Cloud snapshot deletion must be available');
+assert.ok(html.includes('id="cloudPauseToggle"'), 'Cloud sync must be pausable');
+assert.ok(html.includes('deleteRemoteSnapshot'), 'Cloud deletion must use Worker API');
+assert.ok(html.includes('settings.cloudPaused'), 'Cloud deletion must pause sync to avoid immediate re-upload');
+assert.ok(html.includes("if(!navigator.onLine)throw Error('Connexion Internet obligatoire pour démarrer ou vérifier l’essai 72 h.'"), 'Trial start requires network');
