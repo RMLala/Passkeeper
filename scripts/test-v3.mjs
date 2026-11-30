@@ -32,7 +32,7 @@ assert.ok(html.includes('safeCell=v=>'), 'Excel export must mitigate formula inj
 assert.ok(html.includes('Version 1.1.8'), 'Version must be bumped');
 assert.ok(html.includes('id="view-guide"'), 'User guide section must exist');
 assert.ok(html.includes('guideTopBtn'), 'Guide must be accessible from header');
-assert.ok(html.includes('lecture seule'), 'Expired license policy must be documented');
+assert.ok(html.includes('lecture seule'), 'Expired license policy must be documented');\nassert.ok(html.includes('readOnlyBanner'), 'Read-only notice must be shown when entitlement is inactive');
 assert.ok(html.includes('async function ensureWriteEntitlement()'), 'Write entitlement guard must exist');
 assert.ok(html.includes('12 mois'), 'Annual license duration must be shown');
 assert.match(html, /data-action=\"favorite\"/, 'Vault records must support favorites');
