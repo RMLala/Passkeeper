@@ -193,7 +193,7 @@ jobs:
           cp "$A/Passkeeper-v1.1.6-Source/"*.zip "$D/SOURCE/Passkeeper-v1.1.6-Source-Project.zip"
           cp "$A/Passkeeper-v1.1.6-Standalone/"*.html "$D/HTML/Passkeeper-v1.1.6-Standalone.html"
           cat > "$D/QA/Passkeeper-v1.1.6-QA.txt" <<'EOF'
-          Passkeeper 1.1.5 CI delivery.
+          Passkeeper 1.1.6 CI delivery.
           Source tests and Cloud SDK tests passed.
           Standalone build succeeded.
           Android API23/API29 Debug builds succeeded.
