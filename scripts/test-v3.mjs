@@ -17,7 +17,7 @@ assert.match(html, /window\.PasskeepFiles\.copy/, 'Password copy helper must use
 
 assert.match(html, /window\.PasskeepFiles\.save\(blob,name\)/, 'Backup save action must use the native file-save bridge');
 assert.match(html, /Échec de sauvegarde/, 'Backup save must report failures instead of claiming success');
-assert.match(html,/data-action="copy"[^>]*>[\s\S]*?<span>Copier mot de passe<\/span>/,'Visible copy password action must have a text label');
+assert.match(html,/data-action="copy"[^>]*aria-label="Copier le mot de passe"/, "Copy password must use a compact accessible icon button");
 assert.match(html, /^<!doctype html>/i, 'Passkeep must remain a standalone HTML document');
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
 assert.equal(scripts.length, 1, 'Expected one embedded application script');
@@ -29,7 +29,13 @@ assert.ok(html.includes('Aperçu de l’import'), 'Import preview must be presen
 assert.ok(html.includes('Aperçu de restauration'), 'Restore preview must be present');
 assert.ok(html.includes('Fusionner uniquement'), 'Restore must offer merge');
 assert.ok(html.includes('safeCell=v=>'), 'Excel export must mitigate formula injection');
-assert.ok(html.includes('Version 1.1.5'), 'Version must be bumped');
+assert.ok(html.includes('Version 1.1.8'), 'Version must be bumped');
+assert.ok(html.includes('id="view-guide"'), 'User guide section must exist');
+assert.ok(html.includes('guideTopBtn'), 'Guide must be accessible from header');
+assert.ok(html.includes('lecture seule'), 'Expired license policy must be documented');
+assert.ok(html.includes('readOnlyBanner'), 'Read-only notice must be shown when entitlement is inactive');
+assert.ok(html.includes('async function ensureWriteEntitlement()'), 'Write entitlement guard must exist');
+assert.ok(html.includes('12 mois'), 'Annual license duration must be shown');
 assert.match(html, /data-action=\"favorite\"/, 'Vault records must support favorites');
 assert.match(html, /__favorites/, 'Favorites filter must be available');
 assert.match(html, /data-stat=\"weak\"/, 'Statistics must open drilldown details');
@@ -65,7 +71,7 @@ assert.doesNotMatch(html, /accounts\.google\.com\/gsi|googleapis\.com\/drive|goo
 assert.doesNotMatch(html, /serviceWorker\.register|navigator\.serviceWorker\.register/i, 'PWA/service worker registration is not allowed');
 assert.doesNotMatch(html, /AIza[A-Za-z0-9_-]{25,}|ghp_[A-Za-z0-9]{20,}/, 'Possible hard-coded secret detected');
 const androidConfigScript = await readFile(new URL('../scripts/configure-android.mjs', import.meta.url), 'utf8');
-assert.ok(androidConfigScript.includes('versionName "1.1.5"'), 'Android APK version must match 1.1.4');
+assert.ok(androidConfigScript.includes('versionName "1.1.7"'), 'Android APK version must match 1.1.7');
 const sdk = await readFile(new URL('../cloud/appforge-cloud-sync.js', import.meta.url), 'utf8');
 assert.ok(sdk.includes('https://appforge-license-api.lalainaadclick.workers.dev'), 'The shared Cloud SDK must default to the central Worker');
 assert.match(html, /function deviceId\(\)/, 'License and Cloud requests must use a stable installation ID');
@@ -99,3 +105,14 @@ assert.match(html, /backupPickerSource==='drive'.*driveStatus/, 'Browser file se
 assert.match(html, /driveBackup.*window.PasskeepFiles\?\.save/, 'Drive backup must invoke Android SAF save destination');
 assert.match(html, /Le coffre actuel est conservé/, 'Restore failures must explicitly protect the current vault');
 console.log('Passkeep AppForge V3 static checks passed.');
+
+assert.ok(html.includes('id="cloudRestoreNow"'), 'Cloud restore must be available on demand');
+assert.ok(html.includes('id="cloudReadSnapshot"'), 'Cloud remote snapshot metadata read must be available');
+assert.ok(html.includes('getRemoteSnapshot'), 'Cloud metadata read must use the SDK');
+assert.ok(html.includes('cloudRemoteInfo'), 'Cloud remote snapshot status must be displayed');
+assert.match(html, /cloud-icon-btn/, 'Cloud and license controls must be compact icon buttons with tooltip titles');
+assert.ok(html.includes('id="cloudDeleteSnapshot"'), 'Cloud snapshot deletion must be available');
+assert.ok(html.includes('id="cloudPauseToggle"'), 'Cloud sync must be pausable');
+assert.ok(html.includes('deleteRemoteSnapshot'), 'Cloud deletion must use Worker API');
+assert.ok(html.includes('settings.cloudPaused'), 'Cloud deletion must pause sync to avoid immediate re-upload');
+assert.ok(html.includes("if(!navigator.onLine)throw Error('Connexion Internet obligatoire pour démarrer ou vérifier l’essai 72 h.'"), 'Trial start requires network');

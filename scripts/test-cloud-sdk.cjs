@@ -16,7 +16,8 @@ function fixture({ remote = null, onInitialRemote, onConflict, isOnline = true }
     calls.push({ path, method: init.method || 'GET', body, headers: init.headers || {} });
     if (path.endsWith('/v1/activate')) return response({ token: 'license-signed', cloudAccess: { token: 'cloud-signed', expiresAt: new Date(Date.now()+3600000).toISOString() } });
     if (path.endsWith('/v1/cloud/token')) return response({ token: 'renewed-cloud', expiresAt: new Date(Date.now()+3600000).toISOString() });
-    if (path.includes('/v1/cloud/snapshot') && (init.method || 'GET') === 'GET') return response({ revision, snapshot: serverSnapshot });
+    if (path.includes('/v1/cloud/snapshot') && (init.method || 'GET') === 'GET') return response({ revision, snapshot: serverSnapshot, updatedAt: serverSnapshot ? '2026-11-30T10:00:00.000Z' : null });
+    if (path.includes('/v1/cloud/snapshot') && init.method === 'DELETE') { const deleted=serverSnapshot ? 1 : 0; serverSnapshot=null; revision=0; return response({ok:true,deleted,resource:'default'}); }
     if (path.includes('/v1/cloud/snapshot') && init.method === 'PUT') {
       if (body.expectedRevision !== revision) return response({ conflict: true, revision, snapshot: serverSnapshot }, 409);
       serverSnapshot = body.snapshot; revision += 1;
@@ -122,4 +123,24 @@ test('an expired Cloud token is renewed before the authenticated snapshot reques
   assert.ok(f.calls.some(x => x.path === '/v1/cloud/token'));
   const snapshot = f.calls.find(x => x.path.startsWith('/v1/cloud/snapshot'));
   assert.equal(snapshot.headers.Authorization, 'Bearer renewed-cloud');
+});
+
+
+test('Cloud read returns remote revision/date/size without restoring payload and DELETE removes snapshot', async () => {
+  const remote = { records: [{ id: 'remote', value: 42 }] };
+  const f = fixture({ remote });
+  await f.client.activate('APF-ABCDE-ABCDE-ABCDE-ABCDE');
+  const info = await f.client.getRemoteSnapshot();
+  assert.equal(info.exists, true);
+  assert.equal(info.revision, 1);
+  assert.equal(info.updatedAt, '2026-11-30T10:00:00.000Z');
+  assert.ok(info.bytes > 0);
+  const deleted = await f.client.deleteRemoteSnapshot();
+  assert.equal(deleted.deleted, true);
+  assert.equal(deleted.count, 1);
+  assert.equal(f.serverSnapshot, null);
+  assert.equal(f.calls.at(-1).method, 'DELETE');
+  const entitlement = JSON.parse(f.db.get('appforge-cloud-entitlement-v1:DEMO_APP'));
+  assert.equal(entitlement.revisions.default, undefined);
+  assert.equal(entitlement.fingerprints.default, undefined);
 });
