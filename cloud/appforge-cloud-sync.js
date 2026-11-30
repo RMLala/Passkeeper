@@ -260,6 +260,27 @@
       record.revisions[resource] = Number(revision || 0);
       await this._save(record);
     }
+    async getRemoteSnapshot(resource = 'default') {
+      const key = this._resource(resource);
+      let token = await this._cloudToken();
+      let remote;
+      try { remote = await this._read(key, token); }
+      catch (error) { if (error.status === 401) { token = await this._cloudToken(true); remote = await this._read(key, token); } else throw error; }
+      const snapshot = remote.snapshot ?? null;
+      return { exists: !!snapshot, resource: key, revision: Number(remote.revision || 0), updatedAt: remote.updatedAt || null, bytes: snapshot ? new TextEncoder().encode(JSON.stringify(snapshot)).byteLength : 0 };
+    }
+    async deleteRemoteSnapshot(resource = 'default') {
+      const key = this._resource(resource), path = '/v1/cloud/snapshot?resource=' + encodeURIComponent(key);
+      let token = await this._cloudToken();
+      let result;
+      try { result = await this._request(path, { method: 'DELETE' }, token); }
+      catch (error) { if (error.status === 401) { token = await this._cloudToken(true); result = await this._request(path, { method: 'DELETE' }, token); } else throw error; }
+      const record = await this._record();
+      record.revisions ||= {}; record.fingerprints ||= {};
+      delete record.revisions[key]; delete record.fingerprints[key];
+      await this._save(record);
+      return { deleted: Number(result.deleted || 0) > 0, count: Number(result.deleted || 0), resource: key };
+    }
     async chooseRemote(resource = 'default') {
       const token = await this._cloudToken(), remote = await this._read(this._resource(resource), token);
       if (!remote.snapshot) return { state: 'empty' };
