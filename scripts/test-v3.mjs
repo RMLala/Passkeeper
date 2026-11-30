@@ -17,7 +17,7 @@ assert.match(html, /window\.PasskeepFiles\.copy/, 'Password copy helper must use
 
 assert.match(html, /window\.PasskeepFiles\.save\(blob,name\)/, 'Backup save action must use the native file-save bridge');
 assert.match(html, /Échec de sauvegarde/, 'Backup save must report failures instead of claiming success');
-assert.match(html,/data-action="copy"[^>]*>[\s\S]*?<span>Copier mot de passe<\/span>/,'Visible copy password action must have a text label');
+assert.match(html,/data-action="copy"[^>]*aria-label="Copier le mot de passe"/, "Copy password must use a compact accessible icon button");
 assert.match(html, /^<!doctype html>/i, 'Passkeep must remain a standalone HTML document');
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
 assert.equal(scripts.length, 1, 'Expected one embedded application script');
