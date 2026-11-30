@@ -75,7 +75,7 @@ assert.doesNotMatch(html, /accounts\.google\.com\/gsi|googleapis\.com\/drive|goo
 assert.doesNotMatch(html, /serviceWorker\.register|navigator\.serviceWorker\.register/i, 'PWA/service worker registration is not allowed');
 assert.doesNotMatch(html, /AIza[A-Za-z0-9_-]{25,}|ghp_[A-Za-z0-9]{20,}/, 'Possible hard-coded secret detected');
 const androidConfigScript = await readFile(new URL('../scripts/configure-android.mjs', import.meta.url), 'utf8');
-assert.ok(androidConfigScript.includes('versionName "1.1.7"'), 'Android APK version must match 1.1.7');
+assert.ok(androidConfigScript.includes('versionName "1.1.9"'), 'Android APK version must match 1.1.9');
 const sdk = await readFile(new URL('../cloud/appforge-cloud-sync.js', import.meta.url), 'utf8');
 assert.ok(sdk.includes('https://appforge-license-api.lalainaadclick.workers.dev'), 'The shared Cloud SDK must default to the central Worker');
 assert.match(html, /function deviceId\(\)/, 'License and Cloud requests must use a stable installation ID');
@@ -120,3 +120,7 @@ assert.ok(html.includes('id="cloudPauseToggle"'), 'Cloud sync must be pausable')
 assert.ok(html.includes('deleteRemoteSnapshot'), 'Cloud deletion must use Worker API');
 assert.ok(html.includes('settings.cloudPaused'), 'Cloud deletion must pause sync to avoid immediate re-upload');
 assert.ok(html.includes("if(!navigator.onLine)throw Error('Connexion Internet obligatoire pour démarrer ou vérifier l’essai 72 h.'"), 'Trial start requires network');
+
+assert.ok(!html.includes('Passkeep v1.0.2'), 'No stale footer version should remain');
+assert.ok(!html.includes('Passkeep · version 1.0.2'), 'About version must be updated');
+assert.ok(html.includes("version:'1.1.9'") || html.includes('version:"1.1.9"'), 'Diagnostic version must match app release');
