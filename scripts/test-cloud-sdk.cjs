@@ -123,4 +123,23 @@ test('an expired Cloud token is renewed before the authenticated snapshot reques
   const snapshot = f.calls.find(x => x.path.startsWith('/v1/cloud/snapshot'));
   assert.equal(snapshot.headers.Authorization, 'Bearer renewed-cloud');
 });
-\n\ntest('Cloud read returns remote revision/date/size without restoring payload and DELETE removes snapshot', async () => {\n  const remote = { records: [{ id: 'remote', value: 42 }] };\n  const f = fixture({ remote });\n  await f.client.activate('APF-ABCDE-ABCDE-ABCDE-ABCDE');\n  const info = await f.client.getRemoteSnapshot();\n  assert.equal(info.exists, true);\n  assert.equal(info.revision, 1);\n  assert.equal(info.updatedAt, '2026-11-30T10:00:00.000Z');\n  assert.ok(info.bytes > 0);\n  const deleted = await f.client.deleteRemoteSnapshot();\n  assert.equal(deleted.deleted, true);\n  assert.equal(deleted.count, 1);\n  assert.equal(f.serverSnapshot, null);\n  assert.equal(f.calls.at(-1).method, 'DELETE');\n  const entitlement = JSON.parse(f.db.get('appforge-cloud-entitlement-v1:DEMO_APP'));\n  assert.equal(entitlement.revisions.default, undefined);\n  assert.equal(entitlement.fingerprints.default, undefined);\n});\n
+
+
+test('Cloud read returns remote revision/date/size without restoring payload and DELETE removes snapshot', async () => {
+  const remote = { records: [{ id: 'remote', value: 42 }] };
+  const f = fixture({ remote });
+  await f.client.activate('APF-ABCDE-ABCDE-ABCDE-ABCDE');
+  const info = await f.client.getRemoteSnapshot();
+  assert.equal(info.exists, true);
+  assert.equal(info.revision, 1);
+  assert.equal(info.updatedAt, '2026-11-30T10:00:00.000Z');
+  assert.ok(info.bytes > 0);
+  const deleted = await f.client.deleteRemoteSnapshot();
+  assert.equal(deleted.deleted, true);
+  assert.equal(deleted.count, 1);
+  assert.equal(f.serverSnapshot, null);
+  assert.equal(f.calls.at(-1).method, 'DELETE');
+  const entitlement = JSON.parse(f.db.get('appforge-cloud-entitlement-v1:DEMO_APP'));
+  assert.equal(entitlement.revisions.default, undefined);
+  assert.equal(entitlement.fingerprints.default, undefined);
+});
