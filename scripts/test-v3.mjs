@@ -29,7 +29,7 @@ assert.ok(html.includes('Aperçu de l’import'), 'Import preview must be presen
 assert.ok(html.includes('Aperçu de restauration'), 'Restore preview must be present');
 assert.ok(html.includes('Fusionner uniquement'), 'Restore must offer merge');
 assert.ok(html.includes('safeCell=v=>'), 'Excel export must mitigate formula injection');
-assert.ok(html.includes('Version 1.1.8'), 'Version must be bumped');
+assert.ok(html.includes('Version 1.1.9'), 'Version must be bumped');
 assert.ok(html.includes('id="view-guide"'), 'User guide section must exist');
 assert.ok(html.includes('guideTopBtn'), 'Guide must be accessible from header');
 assert.ok(html.includes('lecture seule'), 'Expired license policy must be documented');
