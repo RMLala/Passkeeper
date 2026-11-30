@@ -16,7 +16,8 @@ function fixture({ remote = null, onInitialRemote, onConflict, isOnline = true }
     calls.push({ path, method: init.method || 'GET', body, headers: init.headers || {} });
     if (path.endsWith('/v1/activate')) return response({ token: 'license-signed', cloudAccess: { token: 'cloud-signed', expiresAt: new Date(Date.now()+3600000).toISOString() } });
     if (path.endsWith('/v1/cloud/token')) return response({ token: 'renewed-cloud', expiresAt: new Date(Date.now()+3600000).toISOString() });
-    if (path.includes('/v1/cloud/snapshot') && (init.method || 'GET') === 'GET') return response({ revision, snapshot: serverSnapshot, updatedAt: serverSnapshot ? '2026-11-30T10:00:00.000Z' : null });\n    if (path.includes('/v1/cloud/snapshot') && init.method === 'DELETE') { const deleted=serverSnapshot ? 1 : 0; serverSnapshot=null; revision=0; return response({ok:true,deleted,resource:'default'}); }
+    if (path.includes('/v1/cloud/snapshot') && (init.method || 'GET') === 'GET') return response({ revision, snapshot: serverSnapshot, updatedAt: serverSnapshot ? '2026-11-30T10:00:00.000Z' : null });
+    if (path.includes('/v1/cloud/snapshot') && init.method === 'DELETE') { const deleted=serverSnapshot ? 1 : 0; serverSnapshot=null; revision=0; return response({ok:true,deleted,resource:'default'}); }
     if (path.includes('/v1/cloud/snapshot') && init.method === 'PUT') {
       if (body.expectedRevision !== revision) return response({ conflict: true, revision, snapshot: serverSnapshot }, 409);
       serverSnapshot = body.snapshot; revision += 1;
