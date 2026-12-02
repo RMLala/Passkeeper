@@ -80,7 +80,20 @@ jobs:
           node scripts/configure-android.mjs
       - name: Gradle Debug build
         working-directory: android
-        run: ./gradlew --no-daemon --stacktrace assemble${{ matrix.api == 'api23' && 'Api23' || 'Api29' }}Debug
+        run: |
+          set -euo pipefail
+          TASK="assemble${{ matrix.api == 'api23' && 'Api23' || 'Api29' }}Debug"
+          for attempt in 1 2 3 4; do
+            echo "Gradle build attempt ${attempt}/4"
+            if ./gradlew --no-daemon --stacktrace "$TASK"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              sleep $((attempt * 20))
+            fi
+          done
+          echo "Gradle build failed after 4 attempts."
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: Passkeeper-v1.2.0-${{ matrix.api }}-Debug
