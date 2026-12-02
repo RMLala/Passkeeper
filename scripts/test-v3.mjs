@@ -29,7 +29,7 @@ assert.ok(html.includes('Aperçu de l’import'), 'Import preview must be presen
 assert.ok(html.includes('Aperçu de restauration'), 'Restore preview must be present');
 assert.ok(html.includes('Fusionner uniquement'), 'Restore must offer merge');
 assert.ok(html.includes('safeCell=v=>'), 'Excel export must mitigate formula injection');
-assert.ok(html.includes('Version 1.1.9'), 'Version must be bumped');
+assert.ok(html.includes('Version 1.2.0'), 'Version must be bumped');
 assert.ok(html.includes('id="view-guide"'), 'User guide section must exist');
 assert.ok(html.includes('guideTopBtn'), 'Guide must be accessible from header');
 assert.ok(html.includes('lecture seule'), 'Expired license policy must be documented');
@@ -75,7 +75,7 @@ assert.doesNotMatch(html, /accounts\.google\.com\/gsi|googleapis\.com\/drive|goo
 assert.doesNotMatch(html, /serviceWorker\.register|navigator\.serviceWorker\.register/i, 'PWA/service worker registration is not allowed');
 assert.doesNotMatch(html, /AIza[A-Za-z0-9_-]{25,}|ghp_[A-Za-z0-9]{20,}/, 'Possible hard-coded secret detected');
 const androidConfigScript = await readFile(new URL('../scripts/configure-android.mjs', import.meta.url), 'utf8');
-assert.ok(androidConfigScript.includes('versionName "1.1.9"'), 'Android APK version must match 1.1.9');
+assert.ok(androidConfigScript.includes('versionName "1.2.0"'), 'Android APK version must match 1.2.0');
 const sdk = await readFile(new URL('../cloud/appforge-cloud-sync.js', import.meta.url), 'utf8');
 assert.ok(sdk.includes('https://appforge-license-api.lalainaadclick.workers.dev'), 'The shared Cloud SDK must default to the central Worker');
 assert.match(html, /function deviceId\(\)/, 'License and Cloud requests must use a stable installation ID');
@@ -108,6 +108,16 @@ assert.match(html, /driveRestore.*chooseBackupFile\('drive'\)/, 'Google Drive re
 assert.match(html, /backupPickerSource==='drive'.*driveStatus/, 'Browser file selection must show feedback for Google Drive restore');
 assert.match(html, /driveBackup.*window.PasskeepFiles\?\.save/, 'Drive backup must invoke Android SAF save destination');
 assert.match(html, /Le coffre actuel est conservé/, 'Restore failures must explicitly protect the current vault');
+
+assert.ok(html.includes('id="manageCategoriesBtn"'), 'Category manager must be accessible from the vault toolbar');
+assert.ok(html.includes('id="categoryModal"'), 'Custom category manager modal must exist');
+assert.ok(html.includes('function getCategoryNames()'), 'Categories must combine defaults, custom names and existing vault values');
+assert.ok(html.includes('function renderCategoryManager()'), 'Category CRUD manager must be implemented');
+assert.ok(html.includes('data-rename-category'), 'Category rename action must exist');
+assert.ok(html.includes('data-delete-category'), 'Category delete action must exist');
+assert.ok(html.includes("category:'Autre'"), 'Deleting a category must reassign linked records instead of deleting them');
+assert.ok(html.includes('settings.customCategories'), 'Custom categories must persist in local settings');
+
 console.log('Passkeep AppForge V3 static checks passed.');
 
 assert.ok(html.includes('id="cloudRestoreNow"'), 'Cloud restore must be available on demand');
@@ -123,4 +133,4 @@ assert.ok(html.includes("if(!navigator.onLine)throw Error('Connexion Internet ob
 
 assert.ok(!html.includes('Passkeep v1.0.2'), 'No stale footer version should remain');
 assert.ok(!html.includes('Passkeep · version 1.0.2'), 'About version must be updated');
-assert.ok(html.includes("version:'1.1.9'") || html.includes('version:"1.1.9"'), 'Diagnostic version must match app release');
+assert.ok(html.includes("version:'1.2.0'") || html.includes('version:"1.2.0"'), 'Diagnostic version must match app release');
