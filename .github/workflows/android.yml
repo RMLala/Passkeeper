@@ -166,7 +166,20 @@ jobs:
           PASSKEEP_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || secrets.KEY_ALIAS }}
           PASSKEEP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.KEY_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
-        run: ./gradlew --no-daemon --stacktrace assemble${{ matrix.api == 'api23' && 'Api23' || 'Api29' }}Release -PversionCode="$VERSION_CODE"
+        run: |
+          set -euo pipefail
+          TASK="assemble${{ matrix.api == 'api23' && 'Api23' || 'Api29' }}Release"
+          for attempt in 1 2 3 4; do
+            echo "Gradle signed Release attempt ${attempt}/4"
+            if ./gradlew --no-daemon --stacktrace "$TASK" -PversionCode="$VERSION_CODE"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          echo "Signed Release build failed after 4 attempts."
+          exit 1
       - name: Verify APK signature
         run: |
           set -euo pipefail
@@ -185,6 +198,7 @@ jobs:
   delivery-package:
     name: Assemble verified delivery packages
     needs: [validate, android-debug, android-release]
+    if: always() && needs.validate.result == 'success' && needs.android-debug.result == 'success' && needs.android-release.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Download all validated build artifacts
