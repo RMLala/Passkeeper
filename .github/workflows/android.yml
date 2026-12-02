@@ -2,7 +2,7 @@ name: Passkeeper CI — Validation & Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/custom-categories-v1.2.0]
   pull_request:
     branches: [main]
   workflow_dispatch:
