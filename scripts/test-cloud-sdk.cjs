@@ -144,3 +144,27 @@ test('Cloud read returns remote revision/date/size without restoring payload and
   assert.equal(entitlement.revisions.default, undefined);
   assert.equal(entitlement.fingerprints.default, undefined);
 });
+
+test('three-way conflict callback receives encrypted baseline and can upload a merged snapshot', async () => {
+  let seenBase = null;
+  const merged = { records: [{ id: 'a', value: 11 }, { id: 'remote', value: 30 }, { id: 'local', value: 20 }] };
+  const f = fixture({ onConflict: async ({ base, local, remote }) => {
+    seenBase = { base, local, remote };
+    return { strategy: 'merge', snapshot: merged };
+  } });
+  await f.client.activate('APF-ABCDE-ABCDE-ABCDE-ABCDE');
+  f.local.records.push({ id: 'local', value: 20 });
+  const originalFetch = f.client.fetcher;
+  f.client.fetcher = async (url, init = {}) => {
+    const parsed = new URL(url);
+    if (parsed.pathname === '/v1/cloud/snapshot' && (init.method || 'GET') === 'GET') {
+      return response({ revision: 2, snapshot: { records: [{ id: 'a', value: 10 }, { id: 'remote', value: 30 }] } });
+    }
+    return originalFetch(url, init);
+  };
+  const result = await f.client.sync();
+  assert.equal(result.state, 'synced');
+  assert.equal(result.direction, 'upload');
+  assert.deepEqual(seenBase.base, { records: [{ id: 'a', value: 10 }] });
+  assert.deepEqual(f.serverSnapshot, merged);
+});
