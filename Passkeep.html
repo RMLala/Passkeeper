@@ -149,7 +149,7 @@ function mergeVaultRecords(base,local,remote){
     }
     if(!l&&!r)continue;
     if(!l||!r){
-      const survivor=l||r, survivorChanged=Object.keys({...b,...survivor}).some(k=>stableValue(b[k])!==stableValue(survivor[k]));
+      const survivor=l||r, survivorChanged=new Set([...Object.keys(b),...Object.keys(survivor)]).size>0&&[...new Set([...Object.keys(b),...Object.keys(survivor)])].some(k=>stableValue(b[k])!==stableValue(survivor[k]));
       if(!survivorChanged)continue;
       const pick=prompt('La fiche « '+(b.site||id)+' » a été supprimée sur un appareil et modifiée sur l’autre. Tapez G pour garder la fiche modifiée, S pour confirmer la suppression.','G');
       if(pick===null)throw Error('Fusion annulée par l’utilisateur.');
