@@ -140,7 +140,8 @@ function mergeVaultRecords(base,local,remote){
         for(const field of new Set([...Object.keys(l),...Object.keys(r)])){
           if(stableValue(l[field])===stableValue(r[field]))continue;
           const pick=prompt('Nouvelle fiche présente sur les deux appareils. Champ « '+field+' » : L = local, C = Cloud.','L');
-          item[field]=String(pick||'L').trim().toUpperCase()==='C'?r[field]:l[field];
+          if(pick===null)throw Error('Fusion annulée par l’utilisateur.');
+          item[field]=String(pick).trim().toUpperCase()==='C'?r[field]:l[field];
         }
         merged.push(item);
       }else if(l||r)merged.push({... (l||r)});
@@ -151,7 +152,8 @@ function mergeVaultRecords(base,local,remote){
       const survivor=l||r, survivorChanged=Object.keys({...b,...survivor}).some(k=>stableValue(b[k])!==stableValue(survivor[k]));
       if(!survivorChanged)continue;
       const pick=prompt('La fiche « '+(b.site||id)+' » a été supprimée sur un appareil et modifiée sur l’autre. Tapez G pour garder la fiche modifiée, S pour confirmer la suppression.','G');
-      if(String(pick||'G').trim().toUpperCase()!=='S')merged.push({...survivor});
+      if(pick===null)throw Error('Fusion annulée par l’utilisateur.');
+      if(String(pick).trim().toUpperCase()!=='S')merged.push({...survivor});
       continue;
     }
     const item={...b};
@@ -162,7 +164,8 @@ function mergeVaultRecords(base,local,remote){
       else if(rv===bv){if(l[field]===undefined)delete item[field];else item[field]=l[field]}
       else{
         const pick=prompt('Conflit fiche « '+(b.site||id)+' », champ « '+field+' ». Tapez L pour local ou C pour Cloud.','L');
-        const chosen=String(pick||'L').trim().toUpperCase()==='C'?r[field]:l[field];
+        if(pick===null)throw Error('Fusion annulée par l’utilisateur.');
+        const chosen=String(pick).trim().toUpperCase()==='C'?r[field]:l[field];
         if(chosen===undefined)delete item[field];else item[field]=chosen;
         conflicts.push({id,field});
       }
@@ -182,6 +185,7 @@ async function mergeCloudSnapshots(baseSnapshot,remoteSnapshot){
   if(!Array.isArray(baseVault)||!Array.isArray(remoteVault)||!Array.isArray(vault))throw Error('Une des versions du coffre est invalide. Aucune donnée n’a été remplacée.');
   const result=mergeVaultRecords(baseVault,vault,remoteVault);
   const previous=vault;
+  if(hasVault())localStorage.setItem('passkeep_pre_cloud_merge_'+Date.now(),JSON.stringify(backupPayload()));
   vault=result.records;
   try{await persist()}catch(error){vault=previous;throw error}
   return {strategy:'merge',snapshot:cloudLocalSnapshot(),conflictCount:result.conflicts.length,mergedCount:result.records.length};
