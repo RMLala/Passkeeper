@@ -125,8 +125,69 @@ const cloudStore=cloudNativeStore();
 async function cloudRecordSeed(response=null){const raw=await cloudStore.get(cloudEntitlementKey);let record={version:1,revisions:{},fingerprints:{}};try{if(raw)record={...record,...JSON.parse(raw)}}catch{}const proof=response?.token||settings.licenseProof?.token;if(proof)record.licenseToken=proof;if(response?.cloudAccess){settings.cloudEntitlement={enabled:response.cloudAccess.enabled===true,expiresAt:response.cloudAccess.expiresAt||null,checkedAt:new Date().toISOString(),maxBytes:Number(response.cloudAccess.maxBytes||0),requestsDay:Number(response.cloudAccess.requestsDay||0)};localStorage.setItem(PREFS,JSON.stringify(settings));if(response.cloudAccess.enabled===true&&response.cloudAccess.token){record.cloudToken=response.cloudAccess.token;record.cloudExpiresAt=response.cloudAccess.expiresAt||null}else{record.cloudToken='';record.cloudExpiresAt=null}}if(!record.licenseToken)return false;await cloudStore.set(cloudEntitlementKey,JSON.stringify(record));updateCloudRights();return true}
 function encryptedSnapshot(){return {salt:localStorage.getItem(SALT),store:localStorage.getItem(STORE),recovery:localStorage.getItem(RECOVERY),wrap:localStorage.getItem(WRAP),authScheme:localStorage.getItem(AUTH)||'legacy-master'}}
 function cloudLocalSnapshot(){return {schema:1,appId:'passkeep-v1',vault:encryptedSnapshot()}}
+function mergeVaultRecords(base,local,remote){
+  const stableValue=v=>JSON.stringify(v===undefined?null:v);
+  const bm=new Map((Array.isArray(base)?base:[]).map(x=>[String(x.id),x]));
+  const lm=new Map((Array.isArray(local)?local:[]).map(x=>[String(x.id),x]));
+  const rm=new Map((Array.isArray(remote)?remote:[]).map(x=>[String(x.id),x]));
+  const ids=new Set([...bm.keys(),...lm.keys(),...rm.keys()]);
+  const merged=[],conflicts=[];
+  for(const id of ids){
+    const b=bm.get(id),l=lm.get(id),r=rm.get(id);
+    if(!b){
+      if(l&&r){
+        const item={...l};
+        for(const field of new Set([...Object.keys(l),...Object.keys(r)])){
+          if(stableValue(l[field])===stableValue(r[field]))continue;
+          const pick=prompt('Nouvelle fiche présente sur les deux appareils. Champ « '+field+' » : L = local, C = Cloud.','L');
+          item[field]=String(pick||'L').trim().toUpperCase()==='C'?r[field]:l[field];
+        }
+        merged.push(item);
+      }else if(l||r)merged.push({... (l||r)});
+      continue;
+    }
+    if(!l&&!r)continue;
+    if(!l||!r){
+      const survivor=l||r, survivorChanged=Object.keys({...b,...survivor}).some(k=>stableValue(b[k])!==stableValue(survivor[k]));
+      if(!survivorChanged)continue;
+      const pick=prompt('La fiche « '+(b.site||id)+' » a été supprimée sur un appareil et modifiée sur l’autre. Tapez G pour garder la fiche modifiée, S pour confirmer la suppression.','G');
+      if(String(pick||'G').trim().toUpperCase()!=='S')merged.push({...survivor});
+      continue;
+    }
+    const item={...b};
+    for(const field of new Set([...Object.keys(b),...Object.keys(l),...Object.keys(r)])){
+      const bv=stableValue(b[field]),lv=stableValue(l[field]),rv=stableValue(r[field]);
+      if(lv===rv)item[field]=l[field];
+      else if(lv===bv){if(r[field]===undefined)delete item[field];else item[field]=r[field]}
+      else if(rv===bv){if(l[field]===undefined)delete item[field];else item[field]=l[field]}
+      else{
+        const pick=prompt('Conflit fiche « '+(b.site||id)+' », champ « '+field+' ». Tapez L pour local ou C pour Cloud.','L');
+        const chosen=String(pick||'L').trim().toUpperCase()==='C'?r[field]:l[field];
+        if(chosen===undefined)delete item[field];else item[field]=chosen;
+        conflicts.push({id,field});
+      }
+    }
+    merged.push(item);
+  }
+  return {records:merged,conflicts};
+}
+async function mergeCloudSnapshots(baseSnapshot,remoteSnapshot){
+  if(!baseSnapshot?.vault?.salt||!remoteSnapshot?.vault?.salt)throw Error('La version de référence est absente : fusion impossible sans risque.');
+  const pin=prompt('Pour fusionner les fiches, saisissez le PIN du coffre partagé. Le PIN reste sur cet appareil.');
+  if(!pin)throw Error('Fusion annulée. Les deux versions restent intactes.');
+  const baseKey=await derive(pin,unb64(baseSnapshot.vault.salt));
+  const remoteKey=await derive(pin,unb64(remoteSnapshot.vault.salt));
+  const baseVault=await decrypt(JSON.parse(baseSnapshot.vault.store),baseKey);
+  const remoteVault=await decrypt(JSON.parse(remoteSnapshot.vault.store),remoteKey);
+  if(!Array.isArray(baseVault)||!Array.isArray(remoteVault)||!Array.isArray(vault))throw Error('Une des versions du coffre est invalide. Aucune donnée n’a été remplacée.');
+  const result=mergeVaultRecords(baseVault,vault,remoteVault);
+  const previous=vault;
+  vault=result.records;
+  try{await persist()}catch(error){vault=previous;throw error}
+  return {strategy:'merge',snapshot:cloudLocalSnapshot(),conflictCount:result.conflicts.length,mergedCount:result.records.length};
+}
 async function applyCloudSnapshot(snapshot){if(snapshot?.schema!==1||snapshot.appId!=='passkeep-v1'||!snapshot.vault)throw Error('La copie Cloud ne correspond pas à Passkeep. Le coffre local est conservé.');const state=snapshot.vault;if(!state.salt||!state.store)throw Error('Le snapshot Cloud est incomplet. Le coffre local est conservé.');const pin=prompt('Saisissez le PIN du coffre Cloud. Le PIN n’est jamais envoyé au Worker.');if(!pin)throw Error('Restauration annulée. Le coffre local reste inchangé.');const nextKey=await derive(pin,unb64(state.salt)),nextVault=await decrypt(JSON.parse(state.store),nextKey);if(!Array.isArray(nextVault))throw Error('Le coffre Cloud est invalide. Le coffre local est conservé.');if(hasVault())localStorage.setItem('passkeep_pre_cloud_restore_'+Date.now(),JSON.stringify(backupPayload()));localStorage.setItem(SALT,state.salt);localStorage.setItem(STORE,state.store);if(state.recovery)localStorage.setItem(RECOVERY,state.recovery);else localStorage.removeItem(RECOVERY);if(state.wrap)localStorage.setItem(WRAP,state.wrap);else localStorage.removeItem(WRAP);if(state.authScheme==='pin_v1')localStorage.setItem(AUTH,'pin_v1');else localStorage.removeItem(AUTH);key=nextKey;vault=nextVault;await clearBiometricKey();render()}
-const cloudClient=window.AppForgeCloudSync?.create({apiBase:LICENSE_API,productId:LICENSE_PRODUCT,store:cloudStore,installKey:cloudInstallKey,entitlementKey:cloudEntitlementKey,resource:'default',data:{getSnapshot:async()=>cloudLocalSnapshot(),applySnapshot:applyCloudSnapshot},onInitialRemote:async({remote})=>confirm('Une copie chiffrée existe dans AppForge Cloud. La restaurer sur cet appareil ?\n\nOui : télécharger la copie après vérification du PIN.\nNon : garder ce coffre et le synchroniser.' )?'remote':'local',onConflict:async({remote})=>confirm('Un autre appareil a modifié la copie Cloud. Charger sa dernière version ? Une sauvegarde de ce coffre sera conservée avant restauration.')?'remote':'local',onStatus:state=>{if(state.state==='synced'){settings.lastCloudSync=new Date().toISOString();settings.cloudVersion=state.revision||settings.cloudVersion||0;settings.cloudEntitlement={...(settings.cloudEntitlement||{}),enabled:true,checkedAt:new Date().toISOString()};localStorage.setItem(PREFS,JSON.stringify(settings));updateCloudRights();cloudLastSyncRender();cloudStatus('Synchronisation terminée'+(state.revision?' · révision '+state.revision:''))}else if(state.state==='syncing')cloudStatus('Vérification de la licence et synchronisation…') ;else if(state.state==='licensed'||state.state==='trial')cloudStatus('Licence active. Vérification du jeton Cloud…');else if(state.state==='choice-required')cloudStatus('Une copie Cloud existe. Choisissez explicitement quelle copie conserver.');else if(state.state==='conflict')cloudStatus('Conflit détecté. Les copies locales et Cloud sont conservées; choisissez une version.',true);else if(state.state==='error')cloudStatus('Synchronisation indisponible : '+(state.error||'erreur du service').slice(0,180),true);else if(state.state==='offline')cloudStatus('Hors ligne. Les changements restent sur cet appareil et seront repris au retour du réseau.') }});
+const cloudClient=window.AppForgeCloudSync?.create({apiBase:LICENSE_API,productId:LICENSE_PRODUCT,store:cloudStore,installKey:cloudInstallKey,entitlementKey:cloudEntitlementKey,resource:'default',data:{getSnapshot:async()=>cloudLocalSnapshot(),applySnapshot:applyCloudSnapshot},onInitialRemote:async({remote})=>confirm('Une copie chiffrée existe dans AppForge Cloud. La restaurer sur cet appareil ?\n\nOui : télécharger la copie après vérification du PIN.\nNon : garder ce coffre et le synchroniser.' )?'remote':'local',onConflict:async({local,remote,base})=>{const choice=prompt('Conflit de synchronisation : R = fusion intelligente fiche par fiche, C = version Cloud, L = version locale. Les versions originales restent sauvegardées.','R');if(String(choice||'').trim().toUpperCase()==='R'){try{return await mergeCloudSnapshots(base,remote)}catch(e){toast('Fusion non effectuée : '+e.message);return null}}return String(choice||'').trim().toUpperCase()==='C'?'remote':String(choice||'').trim().toUpperCase()==='L'?'local':null},onStatus:state=>{if(state.state==='synced'){settings.lastCloudSync=new Date().toISOString();settings.cloudVersion=state.revision||settings.cloudVersion||0;settings.cloudEntitlement={...(settings.cloudEntitlement||{}),enabled:true,checkedAt:new Date().toISOString()};localStorage.setItem(PREFS,JSON.stringify(settings));updateCloudRights();cloudLastSyncRender();cloudStatus('Synchronisation terminée'+(state.revision?' · révision '+state.revision:''))}else if(state.state==='syncing')cloudStatus('Vérification de la licence et synchronisation…') ;else if(state.state==='licensed'||state.state==='trial')cloudStatus('Licence active. Vérification du jeton Cloud…');else if(state.state==='choice-required')cloudStatus('Une copie Cloud existe. Choisissez explicitement quelle copie conserver.');else if(state.state==='conflict')cloudStatus('Conflit détecté. Les copies locales et Cloud sont conservées; choisissez une version.',true);else if(state.state==='error')cloudStatus('Synchronisation indisponible : '+(state.error||'erreur du service').slice(0,180),true);else if(state.state==='offline')cloudStatus('Hors ligne. Les changements restent sur cet appareil et seront repris au retour du réseau.') }});
 function updateCloudRights(){const node=$('cloudRightsStatus');if(!node)return;const ent=settings.cloudEntitlement;if(!settings.licenseProof?.token){node.textContent='Aucun droit : licence inactive';return}if(ent?.enabled===false){node.textContent='Non inclus ou suspendu pour cette licence';return}if(ent?.enabled===true){const limits=[ent.maxBytes?Math.round(ent.maxBytes/1048576)+' Mio':'',ent.requestsDay?ent.requestsDay.toLocaleString('fr-FR')+' requêtes/jour':''].filter(Boolean).join(' · ');node.textContent='Inclus selon le dernier contrôle Worker'+(ent.checkedAt?' · vérifié le '+new Date(ent.checkedAt).toLocaleString('fr-FR'):'')+(ent.expiresAt?' · jeton valable jusqu’au '+new Date(ent.expiresAt).toLocaleString('fr-FR'):'')+(limits?' · quota '+limits:'');return}node.textContent='À vérifier automatiquement auprès du Worker'}async function updateCloudLicenseStatus(){const claims=await activeLicense();$('cloudLicenseStatus').textContent=claims?(claims.kind==='trial'?'Essai actif':'Licence active')+(claims.exp?' · expire le '+licenseExpiry(claims.exp):' · sans expiration'):'Aucune licence active';if(!claims)settings.cloudEntitlement={enabled:false};updateCloudRights();return !!claims}
 async function cloudResume(){cloudLastSyncRender();if(settings.cloudPaused){cloudStatus('Synchronisation suspendue par vos soins. Le coffre local reste disponible.');return}if(!cloudClient){cloudStatus('Module de synchronisation non chargé. Les données restent locales.',true);return}if(!(await updateCloudLicenseStatus())){cloudStatus('Aucun jeton Cloud : activez une licence autorisée pour cette fonction.');return}if(!key){cloudStatus(navigator.onLine?'Licence active. Déverrouillez le coffre pour synchroniser automatiquement.':'Hors ligne. Le coffre local reste disponible.');return}if(!navigator.onLine){cloudStatus('Hors ligne. Les changements restent sur cet appareil et seront repris automatiquement.');return}if(cloudStarting)return;cloudStarting=true;try{await cloudRecordSeed();if(!cloudClient.started){const result=await cloudClient.start();if(result?.state==='offline')cloudStatus('Hors ligne. Synchronisation mise en attente.')}else await cloudClient.sync()}catch(e){cloudStatus('Cloud indisponible : '+String(e.message||'vérification impossible').slice(0,180)+'. Le coffre local est intact.',true)}finally{cloudStarting=false}}
 function cloudStatusLabel(){cloudLastSyncRender();updateCloudLicenseStatus().catch(()=>{})}
