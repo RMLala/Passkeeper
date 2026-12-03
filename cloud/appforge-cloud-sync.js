@@ -189,7 +189,7 @@
       }
       if (!localChanged && remoteChanged) {
         await hooks.applySnapshot(jsonClone(remote.snapshot));
-        await this._remember(resource, remoteHash, remote.revision);
+        await this._remember(resource, remoteHash, remote.revision, remote.snapshot);
         this._status({ state: 'synced', resource, revision: remote.revision, direction: 'download' });
         return { state: 'synced', direction: 'download', revision: remote.revision };
       }
@@ -205,7 +205,7 @@
         return { state: 'synced', direction: 'none', revision: remote.revision };
       }
       if (this.onConflict) {
-        const choice = await this.onConflict({ resource, local: jsonClone(local), remote: jsonClone(remote.snapshot), localRevision: knownRevision, remoteRevision: remote.revision });
+        const choice = await this.onConflict({ resource, local: jsonClone(local), remote: jsonClone(remote.snapshot), base: record.baseSnapshots?.[resource] ? jsonClone(record.baseSnapshots[resource]) : null, localRevision: knownRevision, remoteRevision: remote.revision });
         return this._resolveChoice(choice, { resource, local, localHash, remote, remoteHash, token, hooks });
       }
       this._status({ state: 'conflict', resource, localRevision: knownRevision, remoteRevision: remote.revision });
@@ -214,11 +214,11 @@
     async _resolveChoice(choice, ctx) {
       if (choice === 'remote') {
         await ctx.hooks.applySnapshot(jsonClone(ctx.remote.snapshot));
-        await this._remember(ctx.resource, ctx.remoteHash, ctx.remote.revision);
+        await this._remember(ctx.resource, ctx.remoteHash, ctx.remote.revision, ctx.remote.snapshot);
         this._status({ state: 'synced', resource: ctx.resource, revision: ctx.remote.revision, direction: 'download' });
         return { state: 'synced', direction: 'download', revision: ctx.remote.revision };
       }
-      const selected = choice === 'local' ? ctx.local : choice && typeof choice === 'object' ? choice : null;
+      const selected = choice?.strategy === 'merge' && choice.snapshot && typeof choice.snapshot === 'object' ? choice.snapshot : choice === 'local' ? ctx.local : choice && typeof choice === 'object' && !choice.strategy ? choice : null;
       if (!selected) {
         this._status({ state: 'choice-required', resource: ctx.resource, revision: ctx.remote.revision });
         return { state: 'remote-available', resource: ctx.resource, revision: ctx.remote.revision };
@@ -229,21 +229,22 @@
     async _upload(resource, snapshot, hash, revision, token, hooks = this.hooks, allowConflictCallback = true) {
       try {
         const written = await this._write(resource, snapshot, revision, token);
-        await this._remember(resource, hash, written.revision);
+        await this._remember(resource, hash, written.revision, snapshot);
         this._status({ state: 'synced', resource, revision: written.revision, direction: 'upload' });
         return { state: 'synced', direction: 'upload', revision: written.revision };
       } catch (error) {
         if (error.status === 409) {
           if (allowConflictCallback && this.onConflict && error.data?.snapshot && hooks?.applySnapshot) {
             const latestRevision = Number(error.data.revision || 0);
-            const choice = await this.onConflict({ resource, local: jsonClone(snapshot), remote: jsonClone(error.data.snapshot), localRevision: Number(revision), remoteRevision: latestRevision, raced: true });
+            const record = await this._record();
+            const choice = await this.onConflict({ resource, local: jsonClone(snapshot), remote: jsonClone(error.data.snapshot), base: record.baseSnapshots?.[resource] ? jsonClone(record.baseSnapshots[resource]) : null, localRevision: Number(revision), remoteRevision: latestRevision, raced: true });
             if (choice === 'remote') {
               await hooks.applySnapshot(jsonClone(error.data.snapshot));
-              await this._remember(resource, await fingerprint(error.data.snapshot), latestRevision);
+              await this._remember(resource, await fingerprint(error.data.snapshot), latestRevision, error.data.snapshot);
               this._status({ state: 'synced', resource, revision: latestRevision, direction: 'download' });
               return { state: 'synced', direction: 'download', revision: latestRevision };
             }
-            const selected = choice === 'local' ? snapshot : choice && typeof choice === 'object' ? choice : null;
+            const selected = choice?.strategy === 'merge' && choice.snapshot && typeof choice.snapshot === 'object' ? choice.snapshot : choice === 'local' ? snapshot : choice && typeof choice === 'object' && !choice.strategy ? choice : null;
             if (selected) return this._upload(resource, selected, await fingerprint(selected), latestRevision, token, hooks, false);
           }
           this._status({ state: 'conflict', resource, remoteRevision: error.data?.revision });
@@ -252,12 +253,14 @@
         throw error;
       }
     }
-    async _remember(resource, hash, revision) {
+    async _remember(resource, hash, revision, snapshot = null) {
       const record = await this._record();
       record.fingerprints ||= {};
       record.revisions ||= {};
       record.fingerprints[resource] = hash;
       record.revisions[resource] = Number(revision || 0);
+      record.baseSnapshots ||= {};
+      if (snapshot && typeof snapshot === 'object') record.baseSnapshots[resource] = jsonClone(snapshot);
       await this._save(record);
     }
     async getRemoteSnapshot(resource = 'default') {
@@ -286,7 +289,7 @@
       if (!remote.snapshot) return { state: 'empty' };
       if (!this.hooks?.applySnapshot) throw new Error('Déclare data.applySnapshot avant de restaurer le Cloud.');
       await this.hooks.applySnapshot(jsonClone(remote.snapshot));
-      await this._remember(resource, await fingerprint(remote.snapshot), remote.revision);
+      await this._remember(resource, await fingerprint(remote.snapshot), remote.revision, remote.snapshot);
       this._status({ state: 'synced', resource, revision: remote.revision, direction: 'download' });
       return { state: 'synced', direction: 'download', revision: remote.revision };
     }
