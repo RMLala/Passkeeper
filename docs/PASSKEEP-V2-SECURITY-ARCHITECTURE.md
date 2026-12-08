@@ -30,9 +30,9 @@ Politique initiale : Argon2id v19, mémoire 65 536 KiB, 3 itérations, parallél
 Le module v2 définit l'interface du fournisseur Argon2id, mais refuse de dériver une clé si le fournisseur WASM n'est pas configuré. Aucun fallback PBKDF2 silencieux n'est autorisé. La bibliothèque et sa version doivent être vérifiées, verrouillées dans le lockfile et testées avant activation de la migration.
 
 ## Snapshot Cloud v2
-Le snapshot contient uniquement le schéma, l'identifiant de l'application, l'algorithme/version, l'IV et le ciphertext. Il exclut le sel KDF local, la phrase secrète, le PIN, l'enveloppe maître, la clé de secours, son enveloppe et la DEK. Les métadonnées d'installation, révision, taille et dates sont séparées et minimisées côté Worker.
+Le snapshot contient le schéma, l'identifiant de l'application, l'algorithme/version, l'IV, le ciphertext du coffre et une enveloppe de secours chiffrée AES-GCM. Cette enveloppe contient la DEK protégée par une clé de secours aléatoire de 256 bits qui n'est jamais transmise au Worker. Le snapshot exclut le sel KDF local, la phrase secrète, le PIN, l'enveloppe maître, la clé de secours en clair et la DEK. Cette enveloppe de secours permet à un utilisateur qui possède sa clé de secours de restaurer le coffre depuis un nouvel appareil sans donner au serveur de moyen de tester des mots de passe maîtres hors ligne. Les métadonnées d'installation, révision, taille et dates sont séparées et minimisées côté Worker.
 
-Un snapshot chiffré sous une DEK aléatoire ne permet pas de tester hors ligne des mots de passe maîtres si aucune enveloppe dépendante de ce mot de passe n'est publiée.
+Un snapshot chiffré sous une DEK aléatoire, accompagné seulement d'une enveloppe chiffrée sous une clé de secours aléatoire de 256 bits, ne permet pas de tester hors ligne des mots de passe maîtres. L'enveloppe maître dépendante du mot de passe reste strictement locale.
 
 ## Export
 Le format .passkeep doit utiliser un mot de passe d'export distinct, Argon2id et AES-256-GCM. Les exports CSV/XLSX en clair sont désactivés par défaut ou soumis à réauthentification et avertissement explicite.
