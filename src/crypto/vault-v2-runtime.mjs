@@ -27,6 +27,7 @@ function parseStored(storage, key) {
   return value;
 }
 function sameRecords(a, b) { return json(a) === json(b); }
+function kdfParamsOf(metadata) { const { salt, ...params } = metadata || {}; return params; }
 
 /**
  * Runtime orchestration for the v2 vault.
@@ -84,7 +85,7 @@ export function createVaultV2Service({
     const salt = unb64(staged.kdf.salt);
     if (!active?.masterPassword) throw new Error('Secret maître absent pendant la validation du coffre.');
     const checkKey = await deriveMasterWrappingKey({
-      password: active.masterPassword, salt, params: staged.kdf, argon2id, cryptoImpl
+      password: active.masterPassword, salt, params: kdfParamsOf(staged.kdf), argon2id, cryptoImpl
     });
     const checkDek = await unwrapDek(staged.masterEnvelope, checkKey, cryptoImpl);
     const checkRecords = await decryptVault(staged.vault, checkDek, cryptoImpl);
@@ -137,7 +138,7 @@ export function createVaultV2Service({
     const key = await deriveMasterWrappingKey({
       password: masterPassword,
       salt: unb64(state.kdf.salt),
-      params: state.kdf,
+      params: kdfParamsOf(state.kdf),
       argon2id,
       cryptoImpl
     });
