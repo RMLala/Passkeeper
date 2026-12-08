@@ -48,6 +48,31 @@ test('runtime v2 refuse un mauvais secret maître et restaure avec la clé de se
   assert.deepEqual(recovered.records, sample);
 });
 
+
+test('rotation du secret maître, rotation de secours et restauration Cloud v2 sur un appareil vierge', async () => {
+  const source = memoryStorage();
+  const service = createVaultV2Service({ storage: source, cryptoImpl: webcrypto, argon2id: testKdf });
+  const created = await service.create(sample, phrase);
+  await service.changeMasterPassword('Une nouvelle phrase maître robuste 2026 !');
+  service.lock();
+  await assert.rejects(() => service.unlock(phrase));
+  assert.deepEqual((await service.unlock('Une nouvelle phrase maître robuste 2026 !')).records, sample);
+  const newRecoveryCode = await service.rotateRecoveryKey();
+  service.lock();
+  await assert.rejects(() => service.recover(created.recoveryCode));
+  assert.deepEqual((await service.recover(newRecoveryCode)).records, sample);
+
+  const cloudSnapshot = service.getCloudSnapshot();
+  const target = memoryStorage();
+  const targetService = createVaultV2Service({ storage: target, cryptoImpl: webcrypto, argon2id: testKdf });
+  const restored = await targetService.restoreFromCloud(
+    cloudSnapshot, newRecoveryCode, 'Secret maître du nouvel appareil 2026 !'
+  );
+  assert.deepEqual(restored.records, sample);
+  targetService.lock();
+  assert.deepEqual((await targetService.unlock('Secret maître du nouvel appareil 2026 !')).records, sample);
+});
+
 test('migration exige une sauvegarde v1 vérifiée et conserve les anciennes données', async () => {
   const storage = memoryStorage({ passkeep_vault: '{"legacy":"ciphertext"}', passkeep_auth: 'legacy' });
   const service = createVaultV2Service({ storage, cryptoImpl: webcrypto, argon2id: testKdf });
