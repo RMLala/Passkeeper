@@ -32,7 +32,16 @@ Le format .passkeep doit utiliser un mot de passe d'export distinct, Argon2id et
 ## Migration
 La migration v1→v2 doit ouvrir l'ancien coffre avec PBKDF2, générer DEK et clé de secours, rechiffrer les fiches, créer les enveloppes locales, vérifier le déchiffrement par phrase maître et clé de secours, produire le snapshot v2, vérifier sa restauration, puis seulement marquer v2 actif. Conserver un backup v1 chiffré jusqu'à validation explicite. Ne jamais écraser la seule copie v1.
 
+## Contrôles additionnels appliqués sur la branche de travail
+- Le délai de déverrouillage augmente exponentiellement après des échecs (1 s, 2 s, 4 s… plafonné à 5 min) et est réinitialisé après succès.
+- Cette temporisation est stockée dans localStorage : elle ralentit les tentatives via l'interface, mais un attaquant contrôlant les fichiers du navigateur peut la supprimer. Elle ne protège PAS le PIN v1 contre une attaque hors ligne.
+- L'export Excel/CSV en clair est suspendu dans l'interface. La sauvegarde .gdm existante reste chiffrée selon le schéma v1 ; elle ne constitue pas le nouvel export portable .passkeep protégé par un mot de passe indépendant.
+- Le délai d'effacement du presse-papiers est réglable (0, 15, 30, 60 ou 120 secondes). Android compare le contenu actuel au texte copié avant de l'effacer. Dans le navigateur, l'effacement ne se fait que si readText() est autorisé et que le contenu correspond encore ; sinon l'utilisateur reçoit une consigne manuelle.
+- Les secrets déjà copiés peuvent rester visibles dans l'historique du clavier Android ou dans des services de presse-papiers tiers. Le comportement dépend aussi de la version d'Android.
+
 ## État d'implémentation
 - Fondations AES-GCM, DEK aléatoire, enveloppes séparées, format Cloud v2 et tests : présents dans cette branche.
-- Fournisseur Argon2id WASM concret, migration v1→v2, intégration UI, Android Keystore, CSP et Worker : non intégrés à ce stade.
+- Temporisation d'interface, suspension de l'export en clair et effacement conditionnel du presse-papiers : ajoutés à la branche, validation CI en cours après ces changements.
+- Fournisseur Argon2id WASM concret, migration v1→v2, intégration du moteur v2 à l'UI et au SDK Cloud, Android Keystore pour la DEK, CSP, export .passkeep chiffré et contrôle de schéma côté Worker : restent à intégrer.
 - Le SDK de production continue d'utiliser le snapshot v1 jusqu'à la migration complète.
+- Le coffre v1.2.1 reste vulnérable à l'attaque hors ligne sur le secret PIN de faible entropie ; la temporisation ne corrige pas ce défaut cryptographique.
