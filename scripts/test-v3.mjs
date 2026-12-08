@@ -153,7 +153,7 @@ assert.ok(html.includes("version:'1.2.1'") || html.includes('version:"1.2.1"'), 
 const zipGuardStart = html.indexOf('function assertSafeXlsxArchive(buffer){');
 const zipGuardEnd = html.indexOf('\n}', zipGuardStart);
 assert.ok(zipGuardStart >= 0 && zipGuardEnd > zipGuardStart, 'XLSX ZIP preflight function must be present');
-const assertSafeXlsxArchive = runInNewContext('(' + html.slice(zipGuardStart, zipGuardEnd + 2) + ')');
+const assertSafeXlsxArchive = vm.runInNewContext('(' + html.slice(zipGuardStart, zipGuardEnd + 2) + ')');
 function makeSyntheticZip(name, { compressed = 0, uncompressed = 0, entries = 1 } = {}) {
   const filename = Buffer.from(name, 'utf8');
   const local = Buffer.alloc(30 + filename.length);
