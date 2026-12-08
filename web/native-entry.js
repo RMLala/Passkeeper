@@ -13,6 +13,10 @@ window.PasskeepFiles = {
     if (!window.Capacitor?.isNativePlatform?.()) throw new Error('Copie native indisponible.');
     return await NativeBackupSave.copyText({ text: String(text ?? '') });
   },
+  async clearIfMatches(text) {
+    if (!window.Capacitor?.isNativePlatform?.()) throw new Error('Presse-papiers natif indisponible.');
+    return await NativeBackupSave.clearTextIfMatches({ text: String(text ?? '') });
+  },
   async openBackup() {
     if (!window.Capacitor?.isNativePlatform?.()) throw new Error('Sélecteur Android indisponible.');
     const picked = await NativeBackupSave.openBackup();
