@@ -41,7 +41,7 @@ async function migrateUnlockedVaultV1ToV2({ records, masterPassword, argon2id, c
     };
     return {
       localState,
-      cloudSnapshot: buildCloudSnapshotV2(encryptedVault),
+      cloudSnapshot: buildCloudSnapshotV2(encryptedVault, recoveryEnvelope),
       recoveryCode
     };
   } finally {
