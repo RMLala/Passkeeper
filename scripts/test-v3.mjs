@@ -35,6 +35,10 @@ assert.ok(html.includes('clipboardClearSeconds'), 'Clipboard clearing delay must
 assert.ok(html.includes('async function scheduleClipboardClear(value)'), 'Clipboard clearing must be scheduled after copy');
 assert.ok(html.includes('clearIfMatches'), 'Android clipboard must only be cleared if unchanged');
 assert.ok(html.includes('Export en clair désactivé'), 'Plaintext export must be blocked until encrypted export is available');
+assert.ok(html.includes('file.size>5*1024*1024'), 'Spreadsheet imports must enforce a file-size limit');
+assert.ok(html.includes('sheetRows:5001'), 'XLSX import must cap parsed rows');
+assert.ok(html.includes('Les cellules contenant des formules sont refusées'), 'Formula cells must be rejected on import');
+assert.ok(html.includes('Format refusé. Utilisez un fichier CSV, TSV ou XLSX non macro.'), 'Macro-enabled and unsupported spreadsheet formats must be rejected');
 assert.ok(html.includes('/^[0-9]{8,32}$/'), 'Previously supported legacy PIN lengths must remain usable');
 assert.ok(html.includes('Aperçu de l’import'), 'Import preview must be present');
 assert.ok(html.includes('Aperçu de restauration'), 'Restore preview must be present');
