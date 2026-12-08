@@ -12,6 +12,7 @@ function withStrictCsp(source) {
     .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim())
     .map(([, , body]) => "'sha256-" + createHash('sha256').update(body, 'utf8').digest('base64') + "'");
   const uniqueHashes = [...new Set(hashes)];
+  console.log('CSP generated hashes:', uniqueHashes);
   const policy = [
     "default-src 'none'",
     "script-src 'self' " + uniqueHashes.join(' '),
