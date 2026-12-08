@@ -2,9 +2,9 @@ name: Passkeeper CI — Validation & Android
 
 on:
   push:
-    branches: [main, feature/intelligent-cloud-merge-v1.2.1]
+    branches: [main, feature/intelligent-cloud-merge-v1.2.1, feature/passkeep-v2-security-foundation]
   pull_request:
-    branches: [main]
+    branches: [main, feature/passkeep-v2-security-foundation]
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Dependency vulnerability report
+        run: |
+          npm audit --json > /tmp/passkeep-audit-all.json || true
+          npm audit --omit=dev --json > /tmp/passkeep-audit-prod.json || true
+          node --input-type=module -e "import fs from 'node:fs'; for (const [label,path] of [['all','/tmp/passkeep-audit-all.json'],['production','/tmp/passkeep-audit-prod.json']]) { const a=JSON.parse(fs.readFileSync(path,'utf8')); console.log('AUDIT '+label+' '+JSON.stringify(a.metadata?.vulnerabilities||{})); for (const [name,v] of Object.entries(a.vulnerabilities||{})) console.log(JSON.stringify({package:name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:(v.via||[]).map(x=>typeof x==='string'?x:{title:x.title,url:x.url,range:x.range})})); }"
       - name: Automated tests
         run: npm test
       - name: Build standalone

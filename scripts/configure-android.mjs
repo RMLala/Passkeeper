@@ -74,6 +74,29 @@ public class PasskeepBackupSavePlugin extends Plugin {
     }
   }
   @PluginMethod
+  public void clearTextIfMatches(PluginCall call) {
+    String expected = call.getString("text");
+    if (expected == null) expected = "";
+    try {
+      android.content.ClipboardManager clipboard =
+        (android.content.ClipboardManager) getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+      android.content.ClipData clip = clipboard.getPrimaryClip();
+      if (clip == null || clip.getItemCount() == 0) {
+        call.resolve(new com.getcapacitor.JSObject().put("cleared", false));
+        return;
+      }
+      CharSequence current = clip.getItemAt(0).coerceToText(getContext());
+      if (current != null && expected.contentEquals(current)) {
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Passkeep", ""));
+        call.resolve(new com.getcapacitor.JSObject().put("cleared", true));
+      } else {
+        call.resolve(new com.getcapacitor.JSObject().put("cleared", false));
+      }
+    } catch (Exception ex) {
+      call.reject("Effacement du presse-papiers impossible : " + ex.getMessage(), ex);
+    }
+  }
+  @PluginMethod
   public void openBackup(PluginCall call) {
     Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
     intent.addCategory(Intent.CATEGORY_OPENABLE);

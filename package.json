@@ -4,22 +4,26 @@
   "private": true,
   "scripts": {
     "prepare:web": "node scripts/prepare-web.mjs",
-    "build": "npm run prepare:web && vite build",
+    "build": "npm run prepare:web && vite build && node scripts/test-csp.mjs",
     "android:sync": "npx cap sync android",
-    "test": "node scripts/test-v3.mjs && node --test scripts/test-cloud-sdk.cjs scripts/test-merge-vault.cjs"
+    "test": "node scripts/test-v3.mjs && node --test scripts/test-cloud-sdk.cjs scripts/test-merge-vault.cjs scripts/test-security-v2.cjs"
   },
   "dependencies": {
-    "@capacitor/android": "7.4.3",
-    "@capacitor/core": "7.4.3",
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
     "@aparajita/capacitor-biometric-auth": "9.1.2",
     "@aparajita/capacitor-secure-storage": "7.1.6",
     "@capacitor/filesystem": "^7.1.4",
     "@capacitor/share": "^7.0.2",
-    "xlsx": "0.18.5"
+    "xlsx": "npm:@e965/xlsx@0.20.3",
+    "libsodium-wrappers-sumo": "0.8.4"
   },
   "devDependencies": {
-    "@capacitor/cli": "7.4.3",
-    "vite": "6.4.1",
+    "@capacitor/cli": "7.6.11",
+    "vite": "6.4.6",
     "typescript": "5.8.3"
+  },
+  "overrides": {
+    "tar": "8.0.5"
   }
 }
