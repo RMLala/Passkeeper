@@ -3,11 +3,11 @@ import { createHash } from 'node:crypto';
 
 const html = await readFile(new URL('../Passkeep.html', import.meta.url), 'utf8');
 const cloudSdk = await readFile(new URL('../cloud/appforge-cloud-sync.js', import.meta.url), 'utf8');
-const safeSdk = cloudSdk.replaceAll('</script>', '<\\/script>');
+const safeSdk = cloudSdk.replaceAll('</script>', '<\/script>');
 
 function withStrictCsp(source) {
-  const hashes = [...source.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-    .filter(([, attrs, body]) => !/\\bsrc\\s*=/.test(attrs) && body.trim())
+  const hashes = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim())
     .map(([, , body]) => "'sha256-" + createHash('sha256').update(body, 'utf8').digest('base64') + "'");
   const uniqueHashes = [...new Set(hashes)];
   const policy = [
@@ -30,10 +30,12 @@ function withStrictCsp(source) {
   return source.replace('</head>', meta + '</head>');
 }
 
-const webHtml = withStrictCsp(html.replace('</head>', `<script>${safeSdk}</script><script type="module" src="/native-entry.js"></script></head>`));
-await writeFile(new URL('../web/index.html', import.meta.url), webHtml.trimEnd() + '\\n');
+const webSource = html.replace('</head>', '<script>' + safeSdk + '</script><script type="module" src="/native-entry.js"></script></head>');
+const webHtml = withStrictCsp(webSource);
+await writeFile(new URL('../web/index.html', import.meta.url), webHtml.trimEnd() + '\n');
 
 const xlsx = await readFile(new URL('../node_modules/xlsx/dist/xlsx.full.min.js', import.meta.url), 'utf8');
-const standaloneHtml = withStrictCsp(html.replace('</head>', `<script>${safeSdk}</script><script>${xlsx.replaceAll('</script>', '<\\/script>')}</script></head>`));
-await writeFile(new URL('../Passkeep-Standalone.html', import.meta.url), standaloneHtml.trimEnd() + '\\n');
+const standaloneSource = html.replace('</head>', '<script>' + safeSdk + '</script><script>' + xlsx.replaceAll('</script>', '<\/script>') + '</script></head>');
+const standaloneHtml = withStrictCsp(standaloneSource);
+await writeFile(new URL('../Passkeep-Standalone.html', import.meta.url), standaloneHtml.trimEnd() + '\n');
 await mkdir(new URL('../public/', import.meta.url), { recursive: true });
