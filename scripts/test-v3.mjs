@@ -150,9 +150,10 @@ assert.ok(!html.includes('Passkeep v1.0.2'), 'No stale footer version should rem
 assert.ok(!html.includes('Passkeep · version 1.0.2'), 'About version must be updated');
 assert.ok(html.includes("version:'1.2.1'") || html.includes('version:"1.2.1"'), 'Diagnostic version must match app release');
 
-const zipGuardMatch = html.match(/function assertSafeXlsxArchive\\(buffer\\)\\{[\\s\\S]*?\\n\\}/);
-assert.ok(zipGuardMatch, 'XLSX ZIP preflight function must be present');
-const assertSafeXlsxArchive = runInNewContext('(' + zipGuardMatch[0] + ')');
+const zipGuardStart = html.indexOf('function assertSafeXlsxArchive(buffer){');
+const zipGuardEnd = html.indexOf('\n}', zipGuardStart);
+assert.ok(zipGuardStart >= 0 && zipGuardEnd > zipGuardStart, 'XLSX ZIP preflight function must be present');
+const assertSafeXlsxArchive = runInNewContext('(' + html.slice(zipGuardStart, zipGuardEnd + 2) + ')');
 function makeSyntheticZip(name, { compressed = 0, uncompressed = 0, entries = 1 } = {}) {
   const filename = Buffer.from(name, 'utf8');
   const local = Buffer.alloc(30 + filename.length);
