@@ -21,6 +21,9 @@ assert.match(html, /window\.PasskeepFiles\.save\(blob,name\)/, 'Backup save acti
 assert.match(html, /Échec de sauvegarde/, 'Backup save must report failures instead of claiming success');
 assert.match(html,/data-action="copy"[^>]*aria-label="Copier le mot de passe"/, "Copy password must use a compact accessible icon button");
 assert.match(html, /^<!doctype html>/i, 'Passkeep must remain a standalone HTML document');
+assert.doesNotMatch(html, /cdn\\.jsdelivr\\.net\\/npm\\/xlsx/, 'Runtime spreadsheet CDN must not be loaded');
+assert.match(html, /Export en clair désactivé/, 'Plaintext export must be blocked');
+
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
 assert.equal(scripts.length, 1, 'Expected one embedded application script');
 for (const [i, source] of scripts.entries()) new vm.Script(source, { filename: `Passkeep.inline-${i + 1}.js` });
