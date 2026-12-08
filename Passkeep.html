@@ -355,9 +355,15 @@ gateMode=function(){
  $('unlockBtn').textContent=v2?'Déverrouiller':old?'Migrer vers le coffre sécurisé v2':'Créer le coffre sécurisé';
  $('gateMsg').classList.add('hidden');updateNativeControls();
 };
+function disableV2CloudControls(){
+ for(const id of ['cloudSyncNow','cloudRestoreNow','cloudDeleteSnapshot','cloudReadSnapshot']){const node=$(id);if(node)node.disabled=true}
+ $('cloudRightsStatus').textContent='Cloud v2 en attente de déploiement Worker';
+ $('afCloudStatus').textContent='Aucune donnée v2 envoyée : le schéma serveur doit être déployé avant activation.';
+ $('cloudRemoteInfo').textContent='Le coffre v2 reste local et chiffré. Le snapshot v1 n’est pas utilisé.';
+}
 const oldCloudResume=cloudResume;
 cloudResume=async function(){
- if(v2Session||v2Exists()){cloudStatus('Coffre v2 local sécurisé. Synchronisation Cloud v2 en attente de validation et déploiement du schéma Worker. Aucune donnée v1 n’est envoyée.');return}
+ if(v2Session||v2Exists()){disableV2CloudControls();cloudStatus('Coffre v2 local sécurisé. Synchronisation Cloud v2 en attente de validation et déploiement du schéma Worker. Aucune donnée v1 n’est envoyée.');return}
  return oldCloudResume();
 };
 async function openV2Session(records){
@@ -420,7 +426,7 @@ lock=function(){
  if(!key)return;
  if(v2Session)v2Service.lock();
  key=null;v2Session=false;recoveryKey=null;vault=[];autoLocked=true;
- app.classList.add('hidden');gateMode();gate.classList.remove('hidden');
+ app.classList.add('hidden');gateMode();gate.classList.remove('hidden');maybeAutoBiometricUnlock();
 };
 $('openRecovery').onclick=()=>{recoveryCandidate=null;$('resetFields').classList.add('hidden');$('recoveryInput').value='';$('newMaster').value='';$('newMaster2').value='';show('recoverModal')};
 $('verifyRecovery').onclick=async()=>{
@@ -544,11 +550,7 @@ updateNativeControls=function(){
  $('biometricUnlock').classList.toggle('hidden',!ready||!v2Exists());
  if(v2Exists())$('biometricStatus').textContent=ready?'Biométrie Android disponible. La clé de secours est conservée dans le stockage sécurisé de cet appareil.':'La biométrie est réservée à l’APK Android.';
 };
-if(v2Exists()){
- $('cloudSyncNow').disabled=true;$('cloudRestoreNow').disabled=true;$('cloudDeleteSnapshot').disabled=true;
- $('cloudRightsStatus').textContent='Cloud v2 en attente de déploiement Worker';
- $('afCloudStatus').textContent='Aucune donnée v2 envoyée : le schéma serveur doit être déployé avant activation.';
-}
+if(v2Exists())disableV2CloudControls();
 
 gateMode();applyTheme(settings.theme);cloudPauseSave();navigate('vault');maybeAutoBiometricUnlock();
 })();
