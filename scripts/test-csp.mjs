@@ -13,9 +13,9 @@ for (const path of ['web/index.html', 'Passkeep-Standalone.html']) {
   const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
   assert.ok(inlineScripts.length >= 2, path + ': expected embedded application and cloud scripts');
-  for (const [, , body] of inlineScripts) {
+  for (const [index, [, , body]] of inlineScripts.entries()) {
     const hash = "'sha256-" + createHash('sha256').update(body, 'utf8').digest('base64') + "'";
-    assert.ok(scriptDirective.includes(hash), path + ': inline script hash is not authorized by CSP');
+    assert.ok(scriptDirective.includes(hash), path + ': inline script #' + (index + 1) + ' hash mismatch: ' + hash + ' in ' + scriptDirective.slice(0, 240));
   }
   assert.ok(!html.includes('cdn.jsdelivr.net/npm/xlsx'), path + ': runtime spreadsheet CDN must be absent');
 }
