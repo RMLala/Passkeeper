@@ -82,14 +82,13 @@ export function createVaultV2Service({
     store.setItem(PENDING_KEY, serialized);
     const staged = parseStored(store, PENDING_KEY);
     const salt = unb64(staged.kdf.salt);
+    if (!active?.masterPassword) throw new Error('Secret maître absent pendant la validation du coffre.');
     const checkKey = await deriveMasterWrappingKey({
-      password: active?.masterPassword || '', salt, params: staged.kdf, argon2id, cryptoImpl
-    }).catch(() => null);
-    if (checkKey) {
-      const checkDek = await unwrapDek(staged.masterEnvelope, checkKey, cryptoImpl);
-      const checkRecords = await decryptVault(staged.vault, checkDek, cryptoImpl);
-      if (!sameRecords(checkRecords, expectedRecords)) throw new Error('Contrôle après chiffrement échoué.');
-    }
+      password: active.masterPassword, salt, params: staged.kdf, argon2id, cryptoImpl
+    });
+    const checkDek = await unwrapDek(staged.masterEnvelope, checkKey, cryptoImpl);
+    const checkRecords = await decryptVault(staged.vault, checkDek, cryptoImpl);
+    if (!sameRecords(checkRecords, expectedRecords)) throw new Error('Contrôle après chiffrement échoué.');
     store.setItem(LOCAL_KEY, serialized);
     store.setItem(CLOUD_KEY, json(buildCloudSnapshotV2(staged.vault, staged.recoveryEnvelope)));
     store.setItem(VERSION_KEY, '2');
