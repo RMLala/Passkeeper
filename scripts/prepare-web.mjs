@@ -5,6 +5,8 @@ import { build } from 'vite';
 
 const html = await readFile(new URL('../Passkeep.html', import.meta.url), 'utf8');
 const cloudSdk = await readFile(new URL('../cloud/appforge-cloud-sync.js', import.meta.url), 'utf8');
+const scriptEnd = '<' + '/' + 'script';
+const escapedScriptEnd = '<' + String.fromCharCode(92) + '/' + 'script';
 const v2Build = await build({
   configFile: false,
   logLevel: 'error',
@@ -18,9 +20,7 @@ const v2Build = await build({
 });
 const v2Chunk = v2Build.output.find(item => item.type === 'chunk');
 if (!v2Chunk?.code) throw new Error('Bundle cryptographique Passkeep v2 introuvable.');
-const safeV2Bundle = v2Chunk.code.replace(/<\\/script/gi, '<\\\\/script');
-const scriptEnd = '<' + '/' + 'script';
-const escapedScriptEnd = '<' + String.fromCharCode(92) + '/' + 'script';
+const safeV2Bundle = v2Chunk.code.replace(new RegExp(scriptEnd, 'gi'), escapedScriptEnd);
 const safeSdk = cloudSdk.replace(new RegExp(scriptEnd, 'gi'), escapedScriptEnd);
 
 function withStrictCsp(source) {
