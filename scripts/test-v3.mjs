@@ -30,7 +30,7 @@ assert.ok(html.includes('function recordUnlockFailure()'), 'Unlock attempts must
 assert.ok(html.includes('function assertUnlockAllowed()'), 'Unlock attempts must respect the stored delay');
 assert.ok(html.includes('clipboardClearSeconds'), 'Clipboard clearing delay must be configurable');
 assert.ok(html.includes('async function scheduleClipboardClear(value)'), 'Clipboard clearing must be scheduled after copy');
-assert.ok(html.includes('clearTextIfMatches'), 'Android clipboard must only be cleared if unchanged');
+assert.ok(html.includes('clearIfMatches'), 'Android clipboard must only be cleared if unchanged');
 assert.ok(html.includes('function recordUnlockFailure()'), 'Unlock attempts must use an exponential delay');
 assert.ok(html.includes('function assertUnlockAllowed()'), 'Unlock attempts must respect the stored delay');
 assert.ok(html.includes('clipboardClearSeconds'), 'Clipboard clearing delay must be configurable');
