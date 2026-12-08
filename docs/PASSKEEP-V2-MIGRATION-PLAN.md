@@ -21,7 +21,7 @@
 ## Règles
 - Pas de migration automatique silencieuse.
 - Pas de suppression v1 avant validation de restauration v2.
-- Aucun PIN, phrase maître, sel KDF local, enveloppe locale, clé de secours ou DEK ne doit être envoyé au Worker.
+- Aucun PIN, phrase maître, sel KDF local, enveloppe maître, clé de secours en clair ou DEK ne doit être envoyé au Worker. Le snapshot peut contenir uniquement l'enveloppe de secours chiffrée par la clé aléatoire 256 bits, jamais la clé elle-même.
 - En cas d'échec, revenir à v1 sans écraser les données d'origine.
 - Un coffre v2 n'est pas lisible par v1.
 
