@@ -13,7 +13,6 @@ for (const path of ['web/index.html', 'Passkeep-Standalone.html']) {
   const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
   assert.ok(inlineScripts.length >= 2, path + ': expected embedded application and cloud scripts');
-  console.log(path, 'observed hashes:', inlineScripts.map(([, , body]) => "'sha256-" + createHash('sha256').update(body, 'utf8').digest('base64') + "'"));
   for (const [index, [, , body]] of inlineScripts.entries()) {
     const hash = "'sha256-" + createHash('sha256').update(body, 'utf8').digest('base64') + "'";
     assert.ok(scriptDirective.includes(hash), path + ': inline script #' + (index + 1) + ' hash mismatch: ' + hash + ' in ' + scriptDirective.slice(0, 240));
