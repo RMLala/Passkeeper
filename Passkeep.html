@@ -351,7 +351,7 @@ gateMode=function(){
  $('pin').placeholder='Phrase secrète (14 caractères minimum)';
  $('pinConfirm').maxLength=1024;
  $('legacyMaster').placeholder='Ancien PIN ou mot de passe';
- $('openRecovery').classList.toggle('hidden',!v2);
+ $('openRecovery').classList.toggle('hidden',!(v2||(old&&localStorage.getItem(RECOVERY))));
  $('unlockBtn').textContent=v2?'Déverrouiller':old?'Migrer vers le coffre sécurisé v2':'Créer le coffre sécurisé';
  $('gateMsg').classList.add('hidden');updateNativeControls();
 };
@@ -425,6 +425,15 @@ lock=function(){
 $('openRecovery').onclick=()=>{recoveryCandidate=null;$('resetFields').classList.add('hidden');$('recoveryInput').value='';$('newMaster').value='';$('newMaster2').value='';show('recoverModal')};
 $('verifyRecovery').onclick=async()=>{
  try{
+  if(!v2Exists()){
+   const parsed=await codeKey($('recoveryInput').value);
+   const recovered=await decrypt(JSON.parse(localStorage.getItem(RECOVERY)),parsed.key);
+   if(!Array.isArray(recovered))throw Error('Coffre de secours invalide.');
+   recoveryCandidate={legacy:true,records:recovered,code:parsed.normalized};
+   $('resetFields').classList.remove('hidden');
+   toast('Clé de secours v1 vérifiée. Une migration sécurisée est requise.');
+   return;
+  }
   const opened=await v2Service.recover($('recoveryInput').value);
   recoveryCandidate={v2:true,records:opened.records};
   $('resetFields').classList.remove('hidden');
@@ -434,9 +443,19 @@ $('verifyRecovery').onclick=async()=>{
 $('resetMaster').onclick=async()=>{
  try{
   const p=$('newMaster').value;
-  if(!recoveryCandidate?.v2)throw Error('Vérifiez d’abord la clé de secours.');
+  if(!recoveryCandidate?.v2&&!recoveryCandidate?.legacy)throw Error('Vérifiez d’abord la clé de secours.');
   if(p.length<14)throw Error('Le secret maître doit contenir au moins 14 caractères.');
   if(p!==$('newMaster2').value)throw Error('Les deux secrets maîtres ne correspondent pas.');
+  if(recoveryCandidate.legacy){
+   const records=recoveryCandidate.records,backup=backupPayload();
+   await download(backupBlob(),backupName());
+   if(!confirm('La sauvegarde chiffrée v1 a été téléchargée. Vérifiez sa présence avant de poursuivre la migration. Continuer ?'))return;
+   const result=await v2Service.migrateUnlockedV1({records,masterPassword:p,encryptedV1Backup:backup,verifyBackup:async b=>legacyBackupMatches(b)});
+   pendingRecoveryCode=result.recoveryCode;$('recoveryCode').textContent=pendingRecoveryCode;
+   recoveryCandidate=null;close('recoverModal');await openV2Session(records);show('recoveryModal');
+   toast('Migration depuis la clé de secours terminée. Conservez la nouvelle clé v2.');
+   return;
+  }
   await v2Service.changeMasterPassword(p);
   const records=recoveryCandidate.records;recoveryCandidate=null;
   close('recoverModal');await openV2Session(records);
