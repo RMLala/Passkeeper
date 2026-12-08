@@ -41,16 +41,16 @@ jobs:
       - name: Build standalone
         run: npm run build
       - name: Package source
-        run: zip -r -9 /tmp/Passkeeper-v1.2.1-Source.zip . -x './.git/*' './node_modules/*' './android/*' './dist/*'
+        run: zip -r -9 /tmp/Passkeeper-v2.0.0-Source.zip . -x './.git/*' './node_modules/*' './android/*' './dist/*'
       - uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.2.1-Source
-          path: /tmp/Passkeeper-v1.2.1-Source.zip
+          name: Passkeeper-v2.0.0-Source
+          path: /tmp/Passkeeper-v2.0.0-Source.zip
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.2.1-Standalone
+          name: Passkeeper-v2.0.0-Standalone
           path: Passkeep-Standalone.html
           if-no-files-found: error
           retention-days: 14
@@ -101,7 +101,7 @@ jobs:
           exit 1
       - uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.2.1-${{ matrix.api }}-Debug
+          name: Passkeeper-v2.0.0-${{ matrix.api }}-Debug
           path: android/app/build/outputs/apk/${{ matrix.api }}/debug/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -195,7 +195,7 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.2.1-${{ matrix.api }}-Signed-Release
+          name: Passkeeper-v2.0.0-${{ matrix.api }}-Signed-Release
           path: android/app/build/outputs/apk/${{ matrix.api }}/release/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -209,7 +209,7 @@ jobs:
       - name: Download all validated build artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: Passkeeper-v1.2.1-*
+          pattern: Passkeeper-v2.0.0-*
           path: /tmp/passkeeper-artifacts
       - name: Assemble delivery ZIPs and checksums
         shell: bash
@@ -218,14 +218,14 @@ jobs:
           A=/tmp/passkeeper-artifacts
           D=/tmp/passkeeper-delivery
           mkdir -p "$D/ANDROID/DEBUG" "$D/ANDROID/RELEASE" "$D/SOURCE" "$D/HTML" "$D/QA"
-          cp "$A/Passkeeper-v1.2.1-api23-Debug/"*.apk "$D/ANDROID/DEBUG/Passkeeper-v1.2.1-API23-Debug.apk"
-          cp "$A/Passkeeper-v1.2.1-api29-Debug/"*.apk "$D/ANDROID/DEBUG/Passkeeper-v1.2.1-API29-Debug.apk"
-          cp "$A/Passkeeper-v1.2.1-api23-Signed-Release/"*.apk "$D/ANDROID/RELEASE/Passkeeper-v1.2.1-API23-Signed.apk"
-          cp "$A/Passkeeper-v1.2.1-api29-Signed-Release/"*.apk "$D/ANDROID/RELEASE/Passkeeper-v1.2.1-API29-Signed.apk"
-          cp "$A/Passkeeper-v1.2.1-Source/"*.zip "$D/SOURCE/Passkeeper-v1.2.1-Source-Project.zip"
-          cp "$A/Passkeeper-v1.2.1-Standalone/"*.html "$D/HTML/Passkeeper-v1.2.1-Standalone.html"
-          cat > "$D/QA/Passkeeper-v1.2.1-QA.txt" <<'EOF'
-          Passkeeper 1.2.1 CI delivery.
+          cp "$A/Passkeeper-v2.0.0-api23-Debug/"*.apk "$D/ANDROID/DEBUG/Passkeeper-v2.0.0-API23-Debug.apk"
+          cp "$A/Passkeeper-v2.0.0-api29-Debug/"*.apk "$D/ANDROID/DEBUG/Passkeeper-v2.0.0-API29-Debug.apk"
+          cp "$A/Passkeeper-v2.0.0-api23-Signed-Release/"*.apk "$D/ANDROID/RELEASE/Passkeeper-v2.0.0-API23-Signed.apk"
+          cp "$A/Passkeeper-v2.0.0-api29-Signed-Release/"*.apk "$D/ANDROID/RELEASE/Passkeeper-v2.0.0-API29-Signed.apk"
+          cp "$A/Passkeeper-v2.0.0-Source/"*.zip "$D/SOURCE/Passkeeper-v2.0.0-Source-Project.zip"
+          cp "$A/Passkeeper-v2.0.0-Standalone/"*.html "$D/HTML/Passkeeper-v2.0.0-Standalone.html"
+          cat > "$D/QA/Passkeeper-v2.0.0-QA.txt" <<'EOF'
+          Passkeep 2.0.0 CI delivery.
           Source tests and Cloud SDK tests passed.
           Standalone build succeeded.
           Android API23/API29 Debug builds succeeded.
@@ -235,64 +235,64 @@ jobs:
           Android backup save uses ACTION_CREATE_DOCUMENT, letting the user select Google Drive when available.
           Physical-device clipboard and real Google Drive end-to-end restore were not tested.
           EOF
-          (cd "$D" && find ANDROID SOURCE HTML QA -type f -print0 | sort -z | xargs -0 sha256sum > QA/Passkeeper-v1.2.1-SHA256SUMS.txt)
-          (cd "$D" && zip -r -9 /tmp/Passkeeper-v1.2.1-Complete-Delivery.zip ANDROID SOURCE HTML QA >/dev/null)
-          (cd "$D" && zip -r -9 /tmp/Passkeeper-v1.2.1-Android-Debug-API23-API29.zip ANDROID/DEBUG >/dev/null)
-          (cd "$D" && zip -r -9 /tmp/Passkeeper-v1.2.1-Android-Release-Signed-API23-API29.zip ANDROID/RELEASE >/dev/null)
-          (cd "$D" && zip -r -9 /tmp/Passkeeper-v1.2.1-Complete-Release-Package.zip SOURCE HTML ANDROID/RELEASE QA >/dev/null)
-          cp "$D/HTML/Passkeeper-v1.2.1-Standalone.html" /tmp/Passkeeper-v1.2.1-Standalone.html
-          cp "$D/SOURCE/Passkeeper-v1.2.1-Source-Project.zip" /tmp/Passkeeper-v1.2.1-Source-Project.zip
-          cp "$D/QA/Passkeeper-v1.2.1-QA.txt" /tmp/Passkeeper-v1.2.1-QA.txt
-          cp "$D/QA/Passkeeper-v1.2.1-SHA256SUMS.txt" /tmp/Passkeeper-v1.2.1-SHA256SUMS.txt
-          for f in /tmp/Passkeeper-v1.2.1-*.zip; do unzip -t "$f" >/dev/null; done
+          (cd "$D" && find ANDROID SOURCE HTML QA -type f -print0 | sort -z | xargs -0 sha256sum > QA/Passkeeper-v2.0.0-SHA256SUMS.txt)
+          (cd "$D" && zip -r -9 /tmp/Passkeeper-v2.0.0-Complete-Delivery.zip ANDROID SOURCE HTML QA >/dev/null)
+          (cd "$D" && zip -r -9 /tmp/Passkeeper-v2.0.0-Android-Debug-API23-API29.zip ANDROID/DEBUG >/dev/null)
+          (cd "$D" && zip -r -9 /tmp/Passkeeper-v2.0.0-Android-Release-Signed-API23-API29.zip ANDROID/RELEASE >/dev/null)
+          (cd "$D" && zip -r -9 /tmp/Passkeeper-v2.0.0-Complete-Release-Package.zip SOURCE HTML ANDROID/RELEASE QA >/dev/null)
+          cp "$D/HTML/Passkeeper-v2.0.0-Standalone.html" /tmp/Passkeeper-v2.0.0-Standalone.html
+          cp "$D/SOURCE/Passkeeper-v2.0.0-Source-Project.zip" /tmp/Passkeeper-v2.0.0-Source-Project.zip
+          cp "$D/QA/Passkeeper-v2.0.0-QA.txt" /tmp/Passkeeper-v2.0.0-QA.txt
+          cp "$D/QA/Passkeeper-v2.0.0-SHA256SUMS.txt" /tmp/Passkeeper-v2.0.0-SHA256SUMS.txt
+          for f in /tmp/Passkeeper-v2.0.0-*.zip; do unzip -t "$f" >/dev/null; done
       - name: Upload complete delivery
         uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.2.1-Complete-Delivery
-          path: /tmp/Passkeeper-v1.2.1-Complete-Delivery.zip
+          name: Passkeeper-v2.0.0-Complete-Delivery
+          path: /tmp/Passkeeper-v2.0.0-Complete-Delivery.zip
           if-no-files-found: error
           retention-days: 14
       - name: Upload release package
         uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.2.1-Complete-Release-Package
-          path: /tmp/Passkeeper-v1.2.1-Complete-Release-Package.zip
+          name: Passkeeper-v2.0.0-Complete-Release-Package
+          path: /tmp/Passkeeper-v2.0.0-Complete-Release-Package.zip
           if-no-files-found: error
           retention-days: 14
       - name: Upload Debug bundle
         uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.2.1-Android-Debug-API23-API29
-          path: /tmp/Passkeeper-v1.2.1-Android-Debug-API23-API29.zip
+          name: Passkeeper-v2.0.0-Android-Debug-API23-API29
+          path: /tmp/Passkeeper-v2.0.0-Android-Debug-API23-API29.zip
           if-no-files-found: error
           retention-days: 14
       - name: Upload signed Release bundle
         uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.2.1-Android-Release-Signed-API23-API29
-          path: /tmp/Passkeeper-v1.2.1-Android-Release-Signed-API23-API29.zip
+          name: Passkeeper-v2.0.0-Android-Release-Signed-API23-API29
+          path: /tmp/Passkeeper-v2.0.0-Android-Release-Signed-API23-API29.zip
           if-no-files-found: error
           retention-days: 14
       - name: Upload standalone HTML
         uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.2.1-Standalone-HTML
-          path: /tmp/Passkeeper-v1.2.1-Standalone.html
+          name: Passkeeper-v2.0.0-Standalone-HTML
+          path: /tmp/Passkeeper-v2.0.0-Standalone.html
           if-no-files-found: error
           retention-days: 14
       - name: Upload source project
         uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.2.1-Source-Project
-          path: /tmp/Passkeeper-v1.2.1-Source-Project.zip
+          name: Passkeeper-v2.0.0-Source-Project
+          path: /tmp/Passkeeper-v2.0.0-Source-Project.zip
           if-no-files-found: error
           retention-days: 14
       - name: Upload QA and checksums
         uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v1.2.1-QA
+          name: Passkeeper-v2.0.0-QA
           path: |
-            /tmp/Passkeeper-v1.2.1-QA.txt
-            /tmp/Passkeeper-v1.2.1-SHA256SUMS.txt
+            /tmp/Passkeeper-v2.0.0-QA.txt
+            /tmp/Passkeeper-v2.0.0-SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
