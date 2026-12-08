@@ -12,7 +12,6 @@ function withStrictCsp(source) {
     .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim())
     .map(([, , body]) => "'sha256-" + createHash('sha256').update(body, 'utf8').digest('base64') + "'");
   const uniqueHashes = [...new Set(hashes)];
-  console.log('CSP generated hashes:', uniqueHashes);
   const policy = [
     "default-src 'none'",
     "script-src 'self' " + uniqueHashes.join(' '),
@@ -30,7 +29,9 @@ function withStrictCsp(source) {
   if (source.includes('http-equiv="Content-Security-Policy"')) {
     return source.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, meta);
   }
-  return source.replace('</head>', meta + '</head>');
+  const headClose = source.toLowerCase().lastIndexOf('</head>');
+  if (headClose < 0) throw new Error('Balise de fermeture head introuvable pour le CSP.');
+  return source.slice(0, headClose) + meta + source.slice(headClose);
 }
 
 const webSource = html.replace('</head>', '<script>' + safeSdk + '</script><script type="module" src="/native-entry.js"></script></head>');
