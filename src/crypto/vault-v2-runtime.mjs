@@ -5,7 +5,7 @@ import {
   publicKdfMetadata, unb64
 } from './vault-v2.js';
 import { argon2idWasm } from './argon2id-wasm.mjs';
-import { buildCloudSnapshotV2 } from '../../cloud/snapshot-v2.js';
+import { buildCloudSnapshotV2, validateCloudSnapshotV2 } from '../../cloud/snapshot-v2.js';
 
 const LOCAL_KEY = 'passkeep_vault_v2';
 const CLOUD_KEY = 'passkeep_cloud_snapshot_v2';
@@ -84,7 +84,6 @@ export function createVaultV2Service({
     const serialized = json(state);
     store.setItem(PENDING_KEY, serialized);
     const staged = parseStored(store, PENDING_KEY);
-    const salt = unb64(staged.kdf.salt);
     const checkRecords = await decryptVault(staged.vault, active.dek, cryptoImpl);
     if (!sameRecords(checkRecords, expectedRecords)) throw new Error('Contrôle après chiffrement échoué.');
     const previousLocal = store.getItem(LOCAL_KEY), previousCloud = store.getItem(CLOUD_KEY), previousVersion = store.getItem(VERSION_KEY);
@@ -124,7 +123,7 @@ export function createVaultV2Service({
     if (!encryptedV1Backup) throw new Error('Une sauvegarde chiffrée v1 est obligatoire avant migration.');
     const built = await makeState(records, masterPassword);
     const previous = active;
-    active = { dek: built.dek, masterPassword };
+    active = { dek: built.dek, masterPassword, masterKey: built.masterKey };
     try {
       await commitState(built.localState, records);
       return { recoveryCode: built.recoveryCode, cloudSnapshot: built.cloudSnapshot, legacyBackupPreserved: true };
@@ -214,7 +213,6 @@ export function createVaultV2Service({
   }
 
   async function restoreFromCloud(snapshot, recoveryCode, newMasterPassword) {
-    const { validateCloudSnapshotV2 } = await import('../../cloud/snapshot-v2.js');
     validateCloudSnapshotV2(snapshot);
     const recoveryKey = await importRecoveryKey(recoveryCode, cryptoImpl);
     const raw = await unwrapDekRaw(snapshot.recoveryEnvelope, recoveryKey, cryptoImpl);
@@ -244,11 +242,19 @@ export function createVaultV2Service({
     const vault = await encryptVault(records, active.dek, cryptoImpl);
     const next = { ...old, vault };
     const snapshot = buildCloudSnapshotV2(vault, next.recoveryEnvelope);
+    const previousLocal = store.getItem(LOCAL_KEY), previousCloud = store.getItem(CLOUD_KEY);
     store.setItem(PENDING_KEY, json(next));
-    store.setItem(LOCAL_KEY, json(next));
-    store.setItem(CLOUD_KEY, json(snapshot));
-    store.removeItem(PENDING_KEY);
-    return snapshot;
+    try {
+      store.setItem(LOCAL_KEY, json(next));
+      store.setItem(CLOUD_KEY, json(snapshot));
+      store.removeItem(PENDING_KEY);
+      return snapshot;
+    } catch (error) {
+      if (previousLocal === null) store.removeItem(LOCAL_KEY); else store.setItem(LOCAL_KEY, previousLocal);
+      if (previousCloud === null) store.removeItem(CLOUD_KEY); else store.setItem(CLOUD_KEY, previousCloud);
+      store.removeItem(PENDING_KEY);
+      throw error;
+    }
   }
 
   function lock() { active = null; }
