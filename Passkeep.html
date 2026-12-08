@@ -395,6 +395,7 @@ $('unlockBtn').onclick=async()=>{
     records,masterPassword:secret,encryptedV1Backup:backup,
     verifyBackup:async b=>legacyBackupMatches(b)
    });
+   await clearBiometricKey();
    pendingRecoveryCode=result.recoveryCode;
    $('recoveryCode').textContent=pendingRecoveryCode;
    await openV2Session(records);
@@ -457,6 +458,7 @@ $('resetMaster').onclick=async()=>{
    await download(backupBlob(),backupName());
    if(!confirm('La sauvegarde chiffrée v1 a été téléchargée. Vérifiez sa présence avant de poursuivre la migration. Continuer ?'))return;
    const result=await v2Service.migrateUnlockedV1({records,masterPassword:p,encryptedV1Backup:backup,verifyBackup:async b=>legacyBackupMatches(b)});
+   await clearBiometricKey();
    pendingRecoveryCode=result.recoveryCode;$('recoveryCode').textContent=pendingRecoveryCode;
    recoveryCandidate=null;close('recoverModal');await openV2Session(records);show('recoveryModal');
    toast('Migration depuis la clé de secours terminée. Conservez la nouvelle clé v2.');
@@ -482,10 +484,15 @@ $('enableBiometric').onclick=async()=>{
   if(!nativeReady())throw Error('Cette option est disponible uniquement dans l’APK Passkeep.');
   await nativeBiometric().authenticate({reason:'Autoriser le déverrouillage rapide Passkeep',allowDeviceCredential:true,androidSubtitle:'Empreinte ou code écran'});
   const code=await v2Service.rotateRecoveryKey();
-  await nativeSecureStorage().set('passkeep_recovery_key_v2',code,false,false);
-  pendingRecoveryCode=code;$('recoveryCode').textContent=code;
-  $('biometricStatus').textContent='Biométrie activée via stockage sécurisé Android.';
-  show('recoveryModal');toast('Nouvelle clé de secours créée et protégée sur cet appareil.');
+  pendingRecoveryCode=code;$('recoveryCode').textContent=code;show('recoveryModal');
+  try{
+   await nativeSecureStorage().set('passkeep_recovery_key_v2',code,false,false);
+   $('biometricStatus').textContent='Biométrie activée via stockage sécurisé Android.';
+   toast('Nouvelle clé de secours créée et protégée sur cet appareil.');
+  }catch(storageError){
+   $('biometricStatus').textContent='Clé renouvelée, mais stockage biométrique indisponible : conservez la clé affichée et réessayez.';
+   toast('La clé de secours est affichée. Le stockage biométrique n’a pas été activé.');
+  }
  }catch(e){$('biometricStatus').textContent=e.message;toast(e.message)}
 };
 $('disableBiometric').onclick=async()=>{try{if(nativeReady())await nativeSecureStorage().remove('passkeep_recovery_key_v2');$('biometricStatus').textContent='Déverrouillage biométrique désactivé.';toast('Biométrie désactivée.')}catch(e){toast(e.message)}};
@@ -494,8 +501,10 @@ $('rotateRecovery').onclick=async()=>{
  try{
   if(!v2Session)throw Error('Déverrouillez le coffre v2 avant de renouveler la clé.');
   if(!confirm('La clé de secours actuelle sera remplacée. Téléchargez et conservez immédiatement la nouvelle clé. Continuer ?'))return;
+  const existingSecureCode=nativeReady()?await nativeSecureStorage().get('passkeep_recovery_key_v2',false):null;
   pendingRecoveryCode=await v2Service.rotateRecoveryKey();
   $('recoveryCode').textContent=pendingRecoveryCode;show('recoveryModal');
+  if(existingSecureCode){try{await nativeBiometric().authenticate({reason:'Mettre à jour le déverrouillage biométrique Passkeep',allowDeviceCredential:true});await nativeSecureStorage().set('passkeep_recovery_key_v2',pendingRecoveryCode,false,false)}catch(e){$('biometricStatus').textContent='Clé de secours renouvelée. Réactivez la biométrie après avoir conservé la nouvelle clé.'}}
  }catch(e){toast(e.message||'Renouvellement impossible.')}
 };
 backupPayload=function(){
@@ -515,6 +524,9 @@ $('restoreBackup').onclick=async()=>{
    const newMaster=prompt('Définissez un nouveau secret maître pour cet appareil (14 caractères minimum).');
    if(!newMaster||newMaster.length<14)throw Error('Secret maître absent ou trop court.');
    if(hasVault())localStorage.setItem('passkeep_pre_restore_'+Date.now(),JSON.stringify(backupPayload()));
+   await download(backupBlob(),backupName());
+   if(hasVault()&&!confirm('La sauvegarde du coffre actuellement installé a été téléchargée. Vérifiez sa présence avant de remplacer le coffre. Continuer ?'))return;
+   await clearBiometricKey();
    const opened=await v2Service.restoreFromCloud(data.cloudSnapshot,recoveryCode,newMaster);
    await openV2Session(opened.records);navigate('vault');toast('Sauvegarde v2 restaurée et vérifiée.');return;
   }
