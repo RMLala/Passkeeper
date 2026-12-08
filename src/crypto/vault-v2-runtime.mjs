@@ -3,9 +3,9 @@ import {
   encryptVault, decryptVault, wrapDek, unwrapDek, unwrapDekRaw,
   createRecoveryKey, recoveryKeyToCode, importRecoveryKey,
   publicKdfMetadata, unb64
-} from './vault-v2.js';
+} from './vault-v2.mjs';
 import { argon2idWasm } from './argon2id-wasm.mjs';
-import { buildCloudSnapshotV2, validateCloudSnapshotV2 } from '../../cloud/snapshot-v2.js';
+import { buildCloudSnapshotV2, validateCloudSnapshotV2 } from '../../cloud/snapshot-v2.mjs';
 
 const LOCAL_KEY = 'passkeep_vault_v2';
 const CLOUD_KEY = 'passkeep_cloud_snapshot_v2';
