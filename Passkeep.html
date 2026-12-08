@@ -275,13 +275,37 @@ function deduplicateImportRecords(existing,incoming){
  return {unique,duplicates}
 }
 $('importBtn').onclick=async()=>{if(!(await ensureWriteEntitlement()))return;toast('Sélectionnez un fichier Excel ou CSV. Les doublons exacts seront ignorés; les données existantes ne seront jamais remplacées.');$('fileInput').value='';$('fileInput').click()};
+function assertSafeXlsxArchive(buffer){
+ const view=new DataView(buffer),bytes=new Uint8Array(buffer),length=buffer.byteLength;
+ if(length<22||length>5*1024*1024)throw Error('Archive XLSX invalide ou trop volumineuse.');
+ let end=-1;for(let i=length-22;i>=Math.max(0,length-65557);i--){if(view.getUint32(i,true)===0x06054b50){end=i;break}}
+ if(end<0)throw Error('Structure ZIP XLSX invalide.');
+ const disk=view.getUint16(end+4,true),centralDisk=view.getUint16(end+6,true),diskEntries=view.getUint16(end+8,true),entries=view.getUint16(end+10,true),centralSize=view.getUint32(end+12,true),centralOffset=view.getUint32(end+16,true),comment=view.getUint16(end+20,true);
+ if(disk||centralDisk||diskEntries!==entries||entries===0||entries>256||entries===0xffff||centralSize===0xffffffff||centralOffset===0xffffffff||end+22+comment!==length||centralOffset+centralSize>end)throw Error('Archive ZIP multi-disque, ZIP64 ou structure hors limites refusée.');
+ let cursor=centralOffset,total=0;
+ for(let n=0;n<entries;n++){
+  if(cursor+46>centralOffset+centralSize||view.getUint32(cursor,true)!==0x02014b50)throw Error('Répertoire central XLSX invalide.');
+  const flags=view.getUint16(cursor+8,true),method=view.getUint16(cursor+10,true),compressed=view.getUint32(cursor+20,true),uncompressed=view.getUint32(cursor+24,true),nameLength=view.getUint16(cursor+28,true),extraLength=view.getUint16(cursor+30,true),commentLength=view.getUint16(cursor+32,true),localOffset=view.getUint32(cursor+42,true);
+  if((flags&0x41)!==0||(method!==0&&method!==8)||uncompressed>20*1024*1024||(compressed===0&&uncompressed>0)||(compressed>0&&uncompressed/compressed>100)||localOffset+30>centralOffset)throw Error('Entrée XLSX chiffrée, trop volumineuse ou compression anormale.');
+  const nameStart=cursor+46,name=new TextDecoder().decode(bytes.subarray(nameStart,nameStart+nameLength));
+  if(name.startsWith('/')||name.includes('\\')||/(^|\\/)\\.\\.(\\/|$)/.test(name)||/vbaProject\\.bin|^xl\\/externalLinks\\//i.test(name))throw Error('Chemin, macro ou lien externe interdit dans le classeur.');
+  if(view.getUint32(localOffset,true)!==0x04034b50)throw Error('En-tête local ZIP invalide.');
+  const localNameLength=view.getUint16(localOffset+26,true),localExtraLength=view.getUint16(localOffset+28,true),localNameStart=localOffset+30;
+  const localName=new TextDecoder().decode(bytes.subarray(localNameStart,localNameStart+localNameLength));
+  if(localName!==name||localOffset+30+localNameLength+localExtraLength+compressed>centralOffset)throw Error('Entrée ZIP incohérente ou chevauchant le répertoire central.');
+  total+=uncompressed;if(total>50*1024*1024)throw Error('Contenu XLSX décompressé supérieur à 50 Mo.');
+  cursor+=46+nameLength+extraLength+commentLength;
+ }
+ if(cursor!==centralOffset+centralSize)throw Error('Taille du répertoire central incohérente.');
+ return true
+}
 $('fileInput').onchange=async e=>{if(!(await ensureWriteEntitlement())){e.target.value='';return}
  const file=e.target.files[0];if(!file)return;
  try{
   if(file.size>5*1024*1024)throw Error('Fichier trop volumineux. Limite d’import : 5 Mo.');
   let rows=[];
   if(/\.csv$|\.tsv$/i.test(file.name)){rows=parseCSV(await file.text())}
-  else if(/\.xlsx$/i.test(file.name)){const buffer=await file.arrayBuffer(),signature=new Uint8Array(buffer);if(signature.length<4||signature[0]!==0x50||signature[1]!==0x4b)throw Error('Fichier XLSX invalide : signature ZIP absente.');const XLSX=await getXLSX(),wb=XLSX.read(buffer,{type:'array',cellFormula:true,bookVBA:false,sheetRows:5001});if(wb.SheetNames.length>20)throw Error('Le classeur dépasse la limite de 20 feuilles.');const sheet=wb.Sheets[wb.SheetNames[0]];if(!sheet)throw Error('Aucune feuille exploitable dans le classeur.');if(Object.entries(sheet).some(([cell,value])=>!cell.startsWith('!')&&value?.f))throw Error('Les cellules contenant des formules sont refusées. Exportez les valeurs uniquement.');rows=XLSX.utils.sheet_to_json(sheet,{defval:'',blankrows:false})}
+  else if(/\.xlsx$/i.test(file.name)){const buffer=await file.arrayBuffer(),signature=new Uint8Array(buffer);if(signature.length<4||signature[0]!==0x50||signature[1]!==0x4b)throw Error('Fichier XLSX invalide : signature ZIP absente.');assertSafeXlsxArchive(buffer);const XLSX=await getXLSX(),wb=XLSX.read(buffer,{type:'array',cellFormula:true,bookVBA:false,sheetRows:5001});if(wb.SheetNames.length>20)throw Error('Le classeur dépasse la limite de 20 feuilles.');const sheet=wb.Sheets[wb.SheetNames[0]];if(!sheet)throw Error('Aucune feuille exploitable dans le classeur.');if(Object.entries(sheet).some(([cell,value])=>!cell.startsWith('!')&&value?.f))throw Error('Les cellules contenant des formules sont refusées. Exportez les valeurs uniquement.');rows=XLSX.utils.sheet_to_json(sheet,{defval:'',blankrows:false})}
   else throw Error('Format refusé. Utilisez un fichier CSV, TSV ou XLSX non macro.');
   if(rows.length>5000)throw Error('Le fichier dépasse la limite de 5 000 lignes.');
   if(rows.some(row=>Object.keys(row).length>100||Object.values(row).some(value=>String(value??'').length>20000)))throw Error('Le fichier contient trop de colonnes ou une cellule trop volumineuse.')
