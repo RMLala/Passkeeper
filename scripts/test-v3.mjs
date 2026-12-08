@@ -45,6 +45,12 @@ assert.ok(html.includes('Aperçu de restauration'), 'Restore preview must be pre
 assert.ok(html.includes('Fusionner uniquement'), 'Restore must offer merge');
 assert.ok(html.includes('Export en clair désactivé'), 'Plaintext export must be blocked until encrypted export is available');
 assert.ok(html.includes('Version 2.0.0'), 'Version must be bumped');
+assert.ok(html.includes('Secret maître Passkeep'), 'New vault gate must use a master secret instead of a four-digit PIN');
+assert.ok(html.includes('14 caractères minimum'), 'Master secret must enforce a minimum length');
+assert.ok(html.includes('v2Service.migrateUnlockedV1'), 'Legacy vault migration must be wired to the v2 runtime');
+assert.ok(html.includes('v2Service.restoreFromCloud'), 'Encrypted v2 backup restore must use the recovery key');
+assert.ok(html.includes('passkeep_recovery_key_v2'), 'Android biometric unlock must use protected v2 recovery material');
+assert.ok(html.includes("(v2Exists()?'.passkeep':'.gdm')"), 'V2 encrypted backup must use the .passkeep extension');
 assert.ok(html.includes('id="view-guide"'), 'User guide section must exist');
 assert.ok(html.includes('guideTopBtn'), 'Guide must be accessible from header');
 assert.ok(html.includes('lecture seule'), 'Expired license policy must be documented');
@@ -149,6 +155,9 @@ assert.ok(html.includes("if(!navigator.onLine)throw Error('Connexion Internet ob
 assert.ok(!html.includes('Passkeep v1.0.2'), 'No stale footer version should remain');
 assert.ok(!html.includes('Passkeep · version 1.0.2'), 'About version must be updated');
 assert.ok(html.includes("version:'2.0.0'") || html.includes('version:"2.0.0"'), 'Diagnostic version must match app release');
+const prepareWeb = await readFile(new URL('../scripts/prepare-web.mjs', import.meta.url), 'utf8');
+assert.match(prepareWeb, /v2Build\s*=\s*await build/, 'V2 runtime must be bundled for standalone and web clients');
+assert.match(prepareWeb, /safeV2Bundle/, 'V2 bundle must be embedded before the app script');
 
 const zipGuardStart = html.indexOf('function assertSafeXlsxArchive(buffer){');
 const zipGuardEnd = html.indexOf('\n}', zipGuardStart);
