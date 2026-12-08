@@ -1,57 +1,60 @@
-# Guide utilisateur Passkeep v1.1.8
+# Guide utilisateur Passkeep 2.0.0
 
-## 1. Activation et première ouverture
-- La période d'essai de 72 heures est démarrée/vérifiée auprès du service AppForge central. Une connexion Internet est nécessaire pour l'obtenir.
-- Une licence valide peut être activée par code.
-- Une installation non activée ne peut pas ajouter, modifier ou importer de fiches tant qu'elle n'a pas validé l'essai/licence en ligne.
-- Le coffre local existant reste consultable; l'application ne doit pas rendre les données inaccessibles pour des raisons commerciales.
+## 1. Première ouverture et secret maître
+- À la première ouverture, créez un secret maître d'au moins 14 caractères. Un PIN court à 4 chiffres n'est plus accepté comme secret racine.
+- Confirmez le secret maître. Le coffre utilise une clé de chiffrement aléatoire AES-256-GCM, protégée par une dérivation Argon2id.
+- La clé de secours est affichée à la création et lors de son renouvellement. Téléchargez-la et conservez-la hors de l'appareil, dans un emplacement sûr.
+- Le secret maître et la clé de secours ne sont jamais envoyés en clair au service Cloud.
 
-## 2. Créer et gérer les fiches
+## 2. Migration d'un coffre v1
+- Déverrouillez l'ancien coffre avec son ancien PIN ou mot de passe.
+- Définissez un nouveau secret maître robuste.
+- Passkeep déclenche le téléchargement d'une sauvegarde chiffrée v1 et demande de vérifier sa présence avant la migration.
+- La migration conserve les anciennes clés et données v1; elles ne sont pas supprimées automatiquement.
+- Après migration, conservez la nouvelle clé de secours v2. Ne supprimez pas la sauvegarde v1 tant que la nouvelle installation n'a pas été vérifiée.
+
+## 3. Créer et gérer les fiches
 - Ajouter un accès : nom du service/site, URL, identifiant, mot de passe, catégorie, notes et champs personnalisés.
-- Copier identifiant et mot de passe via leurs commandes distinctes.
+- Copier identifiant et mot de passe via leurs commandes distinctes; le presse-papiers peut être effacé automatiquement.
 - Utiliser favoris, recherche et filtres pour retrouver les fiches.
 - Générateur intégré pour créer des mots de passe et indicateur de robustesse.
 - Suppression avec confirmation. Une suppression n'est restaurable que depuis une sauvegarde.
 
-## 3. Import et export
+## 4. Import et sauvegarde chiffrée
 - Import Excel/CSV/TSV avec aperçu et rapport; les doublons exacts sont ignorés et les fiches déjà présentes ne sont pas remplacées.
-- Export local selon les fonctions disponibles.
-- En mode lecture seule après expiration, les imports et écritures sont désactivés; export/sauvegarde local reste autorisé.
-
-## 4. Sauvegarde locale et Google Drive
-- Créer périodiquement une sauvegarde chiffrée.
-- Pour restaurer, choisir le fichier, vérifier l'aperçu puis choisir fusion/remplacement selon les options.
-- Sur Android, le sélecteur de fichiers peut permettre d'accéder à Google Drive si l'application Drive et son fournisseur de fichiers sont disponibles.
+- Exporter une sauvegarde chiffrée .passkeep. Le fichier contient uniquement le coffre chiffré et les enveloppes de clés chiffrées; il ne contient pas les fiches en clair.
+- Pour restaurer une sauvegarde v2, fournissez la clé de secours du fichier et définissez un nouveau secret maître sur l'appareil cible.
+- Sur Android, « Enregistrer dans Download/Backup » ouvre le sélecteur de destination système; vérifiez la confirmation de sauvegarde.
 - Garder au moins une sauvegarde externe à l'appareil.
 
-## 5. AppForge Cloud
-- Cloud requiert une preuve de licence/essai active et des droits Cloud associés.
-- Actions disponibles selon entitlement: lire le statut (présence, révision, date de mise à jour, taille), synchroniser, restaurer, suspendre/reprendre et supprimer le snapshot distant.
-- La sauvegarde Cloud est chiffrée; les quotas sont déterminés par le service AppForge. Les limites ne sont pas automatiquement identiques pour tous les types de licence.
-- La suppression Cloud supprime la copie distante, pas le coffre local; la synchronisation doit rester suspendue/état cohérent après suppression pour éviter une recréation involontaire.
+## 5. Déverrouillage biométrique Android
+- La biométrie est disponible uniquement dans l'APK Android compatible.
+- L'activation crée une nouvelle clé de secours et la place dans le stockage sécurisé Android après authentification biométrique.
+- Conservez également une copie externe de la clé affichée. La biométrie ne remplace pas la clé de secours.
+- Le HTML autonome utilise le secret maître et ne fournit pas de biométrie native.
 
-## 6. PIN et sécurité
-- PIN local, verrouillage automatique et biométrie Android lorsqu'elle est disponible/configurée.
-- Chiffrement AES-GCM.
-- Conserver la clé de secours générée à sa création dans un emplacement sûr. Ne pas la transmettre.
-- Ne pas réutiliser le PIN Passkeep ailleurs.
+## 6. AppForge Cloud
+- Le Cloud requiert une preuve de licence/essai active et des droits Cloud associés.
+- Le format v1 reste distinct du nouveau snapshot v2.
+- Synchronisation Cloud v2 désactivée dans cette livraison de code : le Worker central doit d'abord accepter le schéma v2 et être déployé. Passkeep ne transmet pas le coffre v2 au point de terminaison v1 et affiche explicitement cette limitation.
+- La restauration multi-appareils Cloud v2 doit être validée après déploiement du Worker; la sauvegarde locale chiffrée .passkeep permet déjà le transfert manuel via clé de secours.
 
 ## 7. Droits par licence
+- Essai : 72 heures, activation centralisée en ligne.
+- Mensuelle et annuelle : droits selon l'entitlement réellement retourné par AppForge.
+- Lifetime : sans expiration de licence, sans présumer un quota Cloud illimité.
+- Après expiration, le coffre local doit rester consultable et sauvegardable; les écritures et imports suivent les droits de licence.
 
-| Type de licence | Durée | Création, modification, import | Lecture, recherche, copie | Sauvegarde/export local | AppForge Cloud |
-|---|---|---|---|---|
-| Essai | 72 h, activation centralisée en ligne | Autorisé | Autorisé | Autorisé | Selon droits/quota d'essai |
-| Mensuelle | Cycle mensuel payé | Autorisé | Autorisé | Selon rights/quota du produit |
-| Annuelle | 12 mois | Autorisé | Autorisé | Selon rights/quota du produit |
-| Lifetime | Sans expiration de licence | Autorisé | Autorisé | Selon politique et quota associés; ne pas présumer illimité |
-| Essai/licence expiré(e) | Après expiration | Bloqué; mode lecture seule | Autorisé | Autorisé | Suspendu |
-| Installation non activée | Avant activation en ligne | Bloqué | Coffre local existant consultable | Autorisé | Non autorisé |
-
-## 8. Mode lecture seule après expiration
-Le client garde accès à ses données: ouvrir le coffre, consulter, rechercher, copier et sauvegarder/exporter localement restent autorisés. La création, la modification et l'import sont bloqués. La suppression reste possible avec confirmation. L'application affiche une invitation à activer/renouveler une licence, sans prise en otage des données.
+## 8. Sécurité et limites
+- Chiffrement du coffre : AES-256-GCM.
+- Dérivation du secret maître : Argon2id v1.3, 64 MiB, 3 passes, parallélisme 1.
+- Le verrouillage automatique est activé après inactivité.
+- La temporisation locale des tentatives ralentit les essais dans l'interface, mais n'est pas une protection contre une attaque hors ligne sur un ancien coffre v1.
+- Les métadonnées locales nécessaires au déverrouillage ne sont pas transmises au Worker dans le snapshot v2.
+- Sur un déploiement web hébergé, ajouter les en-têtes HTTP anti-encadrement CSP frame-ancestors 'none' et X-Frame-Options: DENY; une balise meta seule ne suffit pas.
 
 ## 9. Dépannage
-- Essai non activé: vérifier connexion Internet et relancer le contrôle depuis Licence.
-- Cloud inaccessible: vérifier l'état de licence et l'entitlement, puis lire le statut Cloud.
-- Restauration: vérifier fichier et aperçu avant toute opération de remplacement.
-- Copie Android: vérifier confirmation et coller dans l'application cible.
+- Secret maître oublié : utilisez la clé de secours.
+- Migration v1 : ne continuez pas avant d'avoir vérifié la sauvegarde chiffrée téléchargée.
+- Restauration : vérifiez la provenance du fichier et la clé de secours avant de remplacer un coffre.
+- Cloud v2 : si l'application indique que le Worker n'est pas encore déployé, conservez la sauvegarde locale; aucune synchronisation v1 ne sera tentée avec le coffre v2.

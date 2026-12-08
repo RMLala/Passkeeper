@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import { createVaultV2Service, PASSKEEP_V2_STORAGE_KEYS } from '../src/crypto/vault-v2-runtime.mjs';
+
+function memoryStorage(seed = {}) {
+  const data = new Map(Object.entries(seed));
+  return {
+    getItem: key => data.has(key) ? data.get(key) : null,
+    setItem: (key, value) => data.set(key, String(value)),
+    removeItem: key => data.delete(key),
+    has: key => data.has(key),
+    raw: key => data.get(key)
+  };
+}
+async function testKdf({ password, salt }) {
+  const input = new TextEncoder().encode(password + ':' + Array.from(salt).join(','));
+  return new Uint8Array(await webcrypto.subtle.digest('SHA-256', input));
+}
+const phrase = 'Une phrase maître longue et robuste 2026 !';
+const sample = [{ id: 'a1', site: 'example.com', username: 'user', password: 'secret', custom: [] }];
+
+test('runtime v2 crée, verrouille, déverrouille et persiste un coffre chiffré', async () => {
+  const storage = memoryStorage();
+  const service = createVaultV2Service({ storage, cryptoImpl: webcrypto, argon2id: testKdf });
+  const created = await service.create(sample, phrase);
+  assert.equal(service.hasV2Vault(), true);
+  assert.equal(storage.getItem(PASSKEEP_V2_STORAGE_KEYS.VERSION_KEY), '2');
+  assert.ok(created.recoveryCode.length === 64);
+  const cloud = service.getCloudSnapshot();
+  assert.deepEqual(Object.keys(cloud).sort(), ['appId', 'crypto', 'recoveryEnvelope', 'schema', 'vault']);
+  service.lock();
+  const opened = await service.unlock(phrase);
+  assert.deepEqual(opened.records, sample);
+  const updated = [...opened.records, { id: 'a2', site: 'example.net', username: 'u2', password: 'p2' }];
+  await opened.save(updated);
+  service.lock();
+  assert.deepEqual((await service.unlock(phrase)).records, updated);
+});
+
+test('runtime v2 refuse un mauvais secret maître et restaure avec la clé de secours', async () => {
+  const storage = memoryStorage();
+  const service = createVaultV2Service({ storage, cryptoImpl: webcrypto, argon2id: testKdf });
+  const { recoveryCode } = await service.create(sample, phrase);
+  service.lock();
+  await assert.rejects(() => service.unlock('mauvaise phrase maître 2026'), /operation|decrypt|authentication/i);
+  const recovered = await service.recover(recoveryCode);
+  assert.deepEqual(recovered.records, sample);
+});
+
+
+test('rotation du secret maître, rotation de secours et restauration Cloud v2 sur un appareil vierge', async () => {
+  const source = memoryStorage();
+  const service = createVaultV2Service({ storage: source, cryptoImpl: webcrypto, argon2id: testKdf });
+  const created = await service.create(sample, phrase);
+  await service.changeMasterPassword('Une nouvelle phrase maître robuste 2026 !');
+  service.lock();
+  await assert.rejects(() => service.unlock(phrase));
+  assert.deepEqual((await service.unlock('Une nouvelle phrase maître robuste 2026 !')).records, sample);
+  const newRecoveryCode = await service.rotateRecoveryKey();
+  service.lock();
+  await assert.rejects(() => service.recover(created.recoveryCode));
+  assert.deepEqual((await service.recover(newRecoveryCode)).records, sample);
+
+  const cloudSnapshot = service.getCloudSnapshot();
+  const target = memoryStorage();
+  const targetService = createVaultV2Service({ storage: target, cryptoImpl: webcrypto, argon2id: testKdf });
+  const restored = await targetService.restoreFromCloud(
+    cloudSnapshot, newRecoveryCode, 'Secret maître du nouvel appareil 2026 !'
+  );
+  assert.deepEqual(restored.records, sample);
+  targetService.lock();
+  assert.deepEqual((await targetService.unlock('Secret maître du nouvel appareil 2026 !')).records, sample);
+});
+
+
+test('une écriture locale partielle est annulée sans perdre le coffre précédent', async () => {
+  const storage = memoryStorage();
+  const service = createVaultV2Service({ storage, cryptoImpl: webcrypto, argon2id: testKdf });
+  await service.create(sample, phrase);
+  const beforeLocal = storage.getItem(PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY);
+  const beforeCloud = storage.getItem(PASSKEEP_V2_STORAGE_KEYS.CLOUD_KEY);
+  const originalSet = storage.setItem;
+  let failOnce = true;
+  storage.setItem = (key, value) => {
+    if (key === PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY && failOnce) {
+      failOnce = false;
+      throw new Error('Quota de stockage simulé');
+    }
+    originalSet(key, value);
+  };
+  await assert.rejects(() => service.saveRecords([...sample, { id: 'failed', site: 'failure', password: 'never-written' }]), /Quota de stockage simulé/);
+  storage.setItem = originalSet;
+  assert.equal(storage.getItem(PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY), beforeLocal);
+  assert.equal(storage.getItem(PASSKEEP_V2_STORAGE_KEYS.CLOUD_KEY), beforeCloud);
+  service.lock();
+  assert.deepEqual((await service.unlock(phrase)).records, sample);
+});
+
+test('migration exige une sauvegarde v1 vérifiée et conserve les anciennes données', async () => {
+  const storage = memoryStorage({ passkeep_vault: '{"legacy":"ciphertext"}', passkeep_auth: 'legacy' });
+  const service = createVaultV2Service({ storage, cryptoImpl: webcrypto, argon2id: testKdf });
+  await assert.rejects(() => service.migrateUnlockedV1({
+    records: sample, masterPassword: phrase, encryptedV1Backup: null, verifyBackup: async () => true
+  }), /sauvegarde chiffrée v1 (est )?obligatoire/i);
+  const result = await service.migrateUnlockedV1({
+    records: sample,
+    masterPassword: phrase,
+    encryptedV1Backup: { encrypted: true, bytes: 'backup' },
+    verifyBackup: async backup => backup.encrypted === true
+  });
+  assert.equal(result.legacyBackupPreserved, true);
+  assert.equal(storage.getItem('passkeep_vault'), '{"legacy":"ciphertext"}');
+  assert.equal(storage.getItem('passkeep_auth'), 'legacy');
+  assert.equal(service.hasV2Vault(), true);
+});
