@@ -73,6 +73,30 @@ test('rotation du secret maître, rotation de secours et restauration Cloud v2 s
   assert.deepEqual((await targetService.unlock('Secret maître du nouvel appareil 2026 !')).records, sample);
 });
 
+
+test('une écriture locale partielle est annulée sans perdre le coffre précédent', async () => {
+  const storage = memoryStorage();
+  const service = createVaultV2Service({ storage, cryptoImpl: webcrypto, argon2id: testKdf });
+  await service.create(sample, phrase);
+  const beforeLocal = storage.getItem(PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY);
+  const beforeCloud = storage.getItem(PASSKEEP_V2_STORAGE_KEYS.CLOUD_KEY);
+  const originalSet = storage.setItem;
+  let failOnce = true;
+  storage.setItem = (key, value) => {
+    if (key === PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY && failOnce) {
+      failOnce = false;
+      throw new Error('Quota de stockage simulé');
+    }
+    originalSet(key, value);
+  };
+  await assert.rejects(() => service.saveRecords([...sample, { id: 'failed', site: 'failure', password: 'never-written' }]), /Quota de stockage simulé/);
+  storage.setItem = originalSet;
+  assert.equal(storage.getItem(PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY), beforeLocal);
+  assert.equal(storage.getItem(PASSKEEP_V2_STORAGE_KEYS.CLOUD_KEY), beforeCloud);
+  service.lock();
+  assert.deepEqual((await service.unlock(phrase)).records, sample);
+});
+
 test('migration exige une sauvegarde v1 vérifiée et conserve les anciennes données', async () => {
   const storage = memoryStorage({ passkeep_vault: '{"legacy":"ciphertext"}', passkeep_auth: 'legacy' });
   const service = createVaultV2Service({ storage, cryptoImpl: webcrypto, argon2id: testKdf });
