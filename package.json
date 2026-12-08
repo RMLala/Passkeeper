@@ -6,7 +6,7 @@
     "prepare:web": "node scripts/prepare-web.mjs",
     "build": "npm run prepare:web && vite build && node scripts/test-csp.mjs",
     "android:sync": "npx cap sync android",
-    "test": "node scripts/test-v3.mjs && node --test scripts/test-cloud-sdk.cjs scripts/test-merge-vault.cjs scripts/test-security-v2.cjs"
+    "test": "node scripts/test-v3.mjs && node --test scripts/test-cloud-sdk.cjs scripts/test-merge-vault.cjs scripts/test-security-v2.cjs scripts/test-vault-v2-runtime.mjs"
   },
   "dependencies": {
     "@capacitor/android": "7.6.11",
