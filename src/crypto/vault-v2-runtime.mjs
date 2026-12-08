@@ -26,7 +26,8 @@ function parseStored(storage, key) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Données locales Passkeep corrompues.');
   return value;
 }
-function sameRecords(a, b) { return json(a) === json(b); }
+function canonical(value) { if (Array.isArray(value)) return value.map(canonical); if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])); return value; }
+function sameRecords(a, b) { return json(canonical(a)) === json(canonical(b)); }
 function kdfParamsOf(metadata) { const { salt, ...params } = metadata || {}; return params; }
 
 /**
