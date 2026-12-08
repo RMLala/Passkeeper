@@ -278,9 +278,13 @@ $('importBtn').onclick=async()=>{if(!(await ensureWriteEntitlement()))return;toa
 $('fileInput').onchange=async e=>{if(!(await ensureWriteEntitlement())){e.target.value='';return}
  const file=e.target.files[0];if(!file)return;
  try{
+  if(file.size>5*1024*1024)throw Error('Fichier trop volumineux. Limite d’import : 5 Mo.');
   let rows=[];
   if(/\.csv$|\.tsv$/i.test(file.name)){rows=parseCSV(await file.text())}
-  else{const XLSX=await getXLSX(),wb=XLSX.read(await file.arrayBuffer(),{type:'array'});rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''})}
+  else if(/\.xlsx$/i.test(file.name)){const buffer=await file.arrayBuffer(),signature=new Uint8Array(buffer);if(signature.length<4||signature[0]!==0x50||signature[1]!==0x4b)throw Error('Fichier XLSX invalide : signature ZIP absente.');const XLSX=await getXLSX(),wb=XLSX.read(buffer,{type:'array',cellFormula:true,bookVBA:false,sheetRows:5001});if(wb.SheetNames.length>20)throw Error('Le classeur dépasse la limite de 20 feuilles.');const sheet=wb.Sheets[wb.SheetNames[0]];if(!sheet)throw Error('Aucune feuille exploitable dans le classeur.');if(Object.entries(sheet).some(([cell,value])=>!cell.startsWith('!')&&value?.f))throw Error('Les cellules contenant des formules sont refusées. Exportez les valeurs uniquement.');rows=XLSX.utils.sheet_to_json(sheet,{defval:'',blankrows:false})}
+  else throw Error('Format refusé. Utilisez un fichier CSV, TSV ou XLSX non macro.');
+  if(rows.length>5000)throw Error('Le fichier dépasse la limite de 5 000 lignes.');
+  if(rows.some(row=>Object.keys(row).length>100||Object.values(row).some(value=>String(value??'').length>20000)))throw Error('Le fichier contient trop de colonnes ou une cellule trop volumineuse.')
   const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const keymap={site:['site','siteservice','service','website','nom'],url:['adressedusite','url','websiteurl','adresse'],username:['identifiantemail','identifiant','email','username','login'],password:['motdepasse','password','pass'],category:['categorie','category'],notes:['notes','note'],custom:['champspersonnalises','champscustom','customfields']};
   const candidates=[];let invalid=0;
