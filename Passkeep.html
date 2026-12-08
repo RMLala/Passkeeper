@@ -337,7 +337,7 @@ v2Service = window.PasskeepV2?.createVaultV2Service({storage:localStorage,crypto
 if(!v2Service) throw new Error('Le moteur de chiffrement Passkeep v2 est indisponible.');
 const v2StoreKey='passkeep_vault_v2';
 const v2Exists=()=>!!localStorage.getItem(v2StoreKey);
-const legacyBackupMatches=b=>!!b&&b.kind==='PasskeepBackup'&&b.version===1&&b.store&&b.salt===localStorage.getItem(SALT)&&JSON.stringify(b.store)===JSON.stringify(JSON.parse(localStorage.getItem(STORE)||'null'));
+const legacyBackupMatches=b=>!!b&&b.kind==='PasskeepBackup'&&b.version===1&&b.store&&b.salt===localStorage.getItem(SALT)&&JSON.stringify(b.store)===JSON.stringify(JSON.parse(localStorage.getItem(STORE)||'null'))&&String(b.recovery||'')===String(localStorage.getItem(RECOVERY)||'')&&String(b.wrap||'')===String(localStorage.getItem(WRAP)||'')&&String(b.authScheme||'')===String(localStorage.getItem(AUTH)||'legacy-master');
 gateMode=function(){
  const v2=v2Exists(),old=hasVault()&&!v2;
  $('gateTitle').textContent=v2?'Ouvrir Passkeep':old?'Sécuriser votre ancien coffre':'Créer votre secret maître';
