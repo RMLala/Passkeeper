@@ -15,7 +15,7 @@
     "@aparajita/capacitor-secure-storage": "7.1.6",
     "@capacitor/filesystem": "^7.1.4",
     "@capacitor/share": "^7.0.2",
-    "xlsx": "0.18.5",
+    "xlsx": "npm:@e965/xlsx@0.20.3",
     "libsodium-wrappers-sumo": "0.8.4"
   },
   "devDependencies": {
