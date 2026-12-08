@@ -2,7 +2,7 @@ name: Passkeeper CI — Validation & Android
 
 on:
   push:
-    branches: [main, feature/intelligent-cloud-merge-v1.2.1, feature/passkeep-v2-security-foundation]
+    branches: [main, feature/intelligent-cloud-merge-v1.2.1, feature/passkeep-v2-security-foundation, feature/passkeep-v2-runtime-integration]
   pull_request:
     branches: [main]
   workflow_dispatch:
