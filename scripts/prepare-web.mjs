@@ -31,7 +31,7 @@ function withStrictCsp(source) {
   const uniqueHashes = [...new Set(hashes)];
   const policy = [
     "default-src 'none'",
-    "script-src 'self' " + uniqueHashes.join(' '),
+    "script-src 'self' 'wasm-unsafe-eval' " + uniqueHashes.join(' '),
     "style-src 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
