@@ -355,6 +355,17 @@ gateMode=function(){
  $('unlockBtn').textContent=v2?'Déverrouiller':old?'Migrer vers le coffre sécurisé v2':'Créer le coffre sécurisé';
  $('gateMsg').classList.add('hidden');updateNativeControls();
 };
+async function offerLegacyCloudSnapshotCleanup(){
+ if(!navigator.onLine){cloudStatus('Ancienne copie Cloud v1 potentiellement présente. Connectez-vous pour la supprimer après vérification de licence.',true);return}
+ if(!cloudClient){cloudStatus('Ancienne copie Cloud v1 non vérifiée. Supprimez-la depuis une ancienne version Passkeep si elle existe.',true);return}
+ if(!confirm('Une ancienne copie Cloud v1 peut encore contenir les métadonnées de l’ancien chiffrement. Voulez-vous supprimer cette copie distante ? Le nouveau coffre v2 et la sauvegarde locale ne seront pas supprimés.')){cloudStatus('Migration v2 terminée. L’ancienne copie Cloud v1 peut rester présente; la synchronisation v2 reste désactivée.',true);return}
+ try{
+  if(!(await updateCloudLicenseStatus()))throw Error('Licence ou entitlement Cloud requis pour supprimer l’ancienne copie.');
+  if(cloudClient.started)cloudClient.stop();
+  const result=await cloudClient.deleteRemoteSnapshot('default');
+  cloudStatus(result?.deleted?'Ancienne copie Cloud v1 supprimée. Le coffre v2 reste local.':'Aucune ancienne copie Cloud v1 trouvée.');
+ }catch(e){cloudStatus('Impossible de supprimer l’ancienne copie Cloud v1 : '+String(e.message||e).slice(0,160),true)}
+}
 function disableV2CloudControls(){
  for(const id of ['cloudSyncNow','cloudRestoreNow','cloudDeleteSnapshot','cloudReadSnapshot']){const node=$(id);if(node)node.disabled=true}
  $('cloudRightsStatus').textContent='Cloud v2 en attente de déploiement Worker';
@@ -396,6 +407,7 @@ $('unlockBtn').onclick=async()=>{
     verifyBackup:async b=>legacyBackupMatches(b)
    });
    await clearBiometricKey();
+   await offerLegacyCloudSnapshotCleanup();
    pendingRecoveryCode=result.recoveryCode;
    $('recoveryCode').textContent=pendingRecoveryCode;
    await openV2Session(records);
@@ -459,6 +471,7 @@ $('resetMaster').onclick=async()=>{
    if(!confirm('La sauvegarde chiffrée v1 a été téléchargée. Vérifiez sa présence avant de poursuivre la migration. Continuer ?'))return;
    const result=await v2Service.migrateUnlockedV1({records,masterPassword:p,encryptedV1Backup:backup,verifyBackup:async b=>legacyBackupMatches(b)});
    await clearBiometricKey();
+   await offerLegacyCloudSnapshotCleanup();
    pendingRecoveryCode=result.recoveryCode;$('recoveryCode').textContent=pendingRecoveryCode;
    recoveryCandidate=null;close('recoverModal');await openV2Session(records);show('recoveryModal');
    toast('Migration depuis la clé de secours terminée. Conservez la nouvelle clé v2.');
