@@ -149,3 +149,38 @@ assert.ok(html.includes("if(!navigator.onLine)throw Error('Connexion Internet ob
 assert.ok(!html.includes('Passkeep v1.0.2'), 'No stale footer version should remain');
 assert.ok(!html.includes('Passkeep · version 1.0.2'), 'About version must be updated');
 assert.ok(html.includes("version:'1.2.1'") || html.includes('version:"1.2.1"'), 'Diagnostic version must match app release');
+
+const zipGuardMatch = html.match(/function assertSafeXlsxArchive\\(buffer\\)\\{[\\s\\S]*?\\n\\}/);
+assert.ok(zipGuardMatch, 'XLSX ZIP preflight function must be present');
+const assertSafeXlsxArchive = runInNewContext('(' + zipGuardMatch[0] + ')');
+function makeSyntheticZip(name, { compressed = 0, uncompressed = 0, entries = 1 } = {}) {
+  const filename = Buffer.from(name, 'utf8');
+  const local = Buffer.alloc(30 + filename.length);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt32LE(compressed, 18);
+  local.writeUInt32LE(uncompressed, 22);
+  local.writeUInt16LE(filename.length, 26);
+  filename.copy(local, 30);
+  const central = Buffer.alloc(46 + filename.length);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt32LE(compressed, 20);
+  central.writeUInt32LE(uncompressed, 24);
+  central.writeUInt16LE(filename.length, 28);
+  filename.copy(central, 46);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries, 8);
+  end.writeUInt16LE(entries, 10);
+  end.writeUInt32LE(central.length, 12);
+  end.writeUInt32LE(local.length, 16);
+  const output = Buffer.concat([local, central, end]);
+  return output.buffer.slice(output.byteOffset, output.byteOffset + output.byteLength);
+}
+assert.equal(assertSafeXlsxArchive(makeSyntheticZip('xl/workbook.xml')), true);
+assert.throws(() => assertSafeXlsxArchive(makeSyntheticZip('../outside.xml')), /Chemin, macro ou lien externe/);
+assert.throws(() => assertSafeXlsxArchive(makeSyntheticZip('xl/vbaProject.bin')), /Chemin, macro ou lien externe/);
+assert.throws(() => assertSafeXlsxArchive(makeSyntheticZip('xl/workbook.xml', { compressed: 100, uncompressed: 20 * 1024 * 1024 + 1 })), /compression anormale|trop volumineuse/);
+assert.throws(() => assertSafeXlsxArchive(makeSyntheticZip('xl/workbook.xml', { entries: 0xffff })), /ZIP64/);
