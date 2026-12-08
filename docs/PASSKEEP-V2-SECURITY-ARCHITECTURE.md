@@ -2,6 +2,14 @@
 
 Statut : fondation isolée. Cette spécification ne signifie pas que l'interface v1.2.1 utilise déjà le moteur v2.
 
+## Audit du coffre v1.2.1 — constat critique confirmé dans le code
+- Dans Passkeep.html, `derive(p,s)` dérive la clé AES-GCM avec PBKDF2-HMAC-SHA-256 et 600 000 itérations. `validPin(p)` accepte exactement 4 chiffres pour les nouveaux coffres. L'espace de recherche du secret est donc limité à 10 000 combinaisons.
+- `encryptedSnapshot()` renvoie `salt`, `store`, `recovery`, `wrap` et `authScheme`; `cloudLocalSnapshot()` transmet cet objet au SDK sous `schema:1`.
+- `backupPayload()` exporte les mêmes enveloppes locales dans le fichier de sauvegarde .gdm.
+- Le Worker central `cloudSnapshot()` contrôle la licence, la taille, la révision et le quota, mais accepte un objet JSON générique et le sérialise dans D1 sans validation du schéma Passkeep.
+- Conséquence : une personne qui obtient le snapshot Cloud ou le fichier .gdm peut tester hors ligne les PIN candidats contre l'authentification AES-GCM. Les 600 000 itérations ralentissent chaque essai mais ne compensent pas l'entropie de 4 chiffres. La présence de `wrap`, chiffré avec la clé dérivée du PIN, fournit également une enveloppe de validation.
+- Cette vulnérabilité existe déjà dans les sauvegardes v1 et les snapshots Cloud v1. Le correctif d'interface (temporisation) ne la supprime pas. La seule correction durable est la migration vers une DEK aléatoire dont aucune enveloppe dépendante du secret maître n'est publiée dans le Cloud.
+
 ## Modèle de menace
 Actifs : coffre, mots de passe, futurs TOTP, DEK, clé de secours et jetons Cloud.
 Adversaires : voleur d'appareil verrouillé, attaquant obtenant un snapshot Cloud, XSS, compte Cloud compromis, appareil rooté et utilisateur partageant un export.
