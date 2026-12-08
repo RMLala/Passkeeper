@@ -72,7 +72,7 @@
 <div id="toast" class="toast"></div>
 <script>
 (()=>{'use strict';
-const STORE='gardemots_v1',SALT='gardemots_salt_v1',RECOVERY='gardemots_recovery_v1',WRAP='gardemots_recovery_wrap_v1',AUTH='passkeep_auth_v1',PREFS='gardemots_prefs_v1';let vault=[],key=null,recoveryKey=null,recoveryCandidate=null,pendingRecoveryCode=null,editing=null,lockTimer=null,deleteId=null,selectedBackupFile=null,selectedBackupText=null,backupPickerSource='local',autoLocked=false,settings=JSON.parse(localStorage.getItem(PREFS)||'{}');if('googleClientId' in settings)delete settings.googleClientId;const LICENSE_API='https://appforge-license-api.lalainaadclick.workers.dev',LICENSE_PRODUCT='PASSKEEP',LICENSE_PUBLIC_KEYS=[{kty:'EC',crv:'P-256',x:'5774TS24vYnxGy02lWgrnwFjjvd6HbpHCDNfCdsbHRY',y:'8hhgY6zY-SE-3nXQWXg5z3rWmFEoCUdu4OmybvyUV_c',ext:true,key_ops:['verify']},{kty:'EC',crv:'P-256',x:'PZdjR-o7j1_IHcy5lOSwJgZ4_QSOlfYANDtznJtv4Nw',y:'2edphnUcQ7PJra_gjTKskTLNNueAeNCc7p73xkBDu1Y',ext:true,key_ops:['verify']}];delete settings.licenseCode;if(settings.licenseEndpoint!==LICENSE_API)settings.licenseEndpoint=LICENSE_API;localStorage.setItem(PREFS,JSON.stringify(settings));const $=id=>document.getElementById(id),gate=$('gate'),app=$('app');
+const STORE='gardemots_v1',SALT='gardemots_salt_v1',RECOVERY='gardemots_recovery_v1',WRAP='gardemots_recovery_wrap_v1',AUTH='passkeep_auth_v1',PREFS='gardemots_prefs_v1';let vault=[],key=null,recoveryKey=null,recoveryCandidate=null,pendingRecoveryCode=null,v2Service=null,v2Session=false,editing=null,lockTimer=null,deleteId=null,selectedBackupFile=null,selectedBackupText=null,backupPickerSource='local',autoLocked=false,settings=JSON.parse(localStorage.getItem(PREFS)||'{}');if('googleClientId' in settings)delete settings.googleClientId;const LICENSE_API='https://appforge-license-api.lalainaadclick.workers.dev',LICENSE_PRODUCT='PASSKEEP',LICENSE_PUBLIC_KEYS=[{kty:'EC',crv:'P-256',x:'5774TS24vYnxGy02lWgrnwFjjvd6HbpHCDNfCdsbHRY',y:'8hhgY6zY-SE-3nXQWXg5z3rWmFEoCUdu4OmybvyUV_c',ext:true,key_ops:['verify']},{kty:'EC',crv:'P-256',x:'PZdjR-o7j1_IHcy5lOSwJgZ4_QSOlfYANDtznJtv4Nw',y:'2edphnUcQ7PJra_gjTKskTLNNueAeNCc7p73xkBDu1Y',ext:true,key_ops:['verify']}];delete settings.licenseCode;if(settings.licenseEndpoint!==LICENSE_API)settings.licenseEndpoint=LICENSE_API;localStorage.setItem(PREFS,JSON.stringify(settings));const $=id=>document.getElementById(id),gate=$('gate'),app=$('app');
 const b64=b=>{let s='';new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s)},unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function newRecoveryCode(){const b=crypto.getRandomValues(new Uint8Array(32));return [...b].map(x=>x.toString(16).padStart(2,'0')).join('')}
 async function codeKey(code){const normalized=String(code||'').replace(/[\s-]/g,'').toLowerCase();if(!/^[0-9a-f]{64}$/.test(normalized))throw Error('La clé doit contenir 64 caractères hexadécimaux.');const raw=Uint8Array.from(normalized.match(/../g),x=>parseInt(x,16));return {normalized,key:await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt'])}}
@@ -80,8 +80,8 @@ function applyTheme(theme){const aliases={dark:'obsidian',light:'pearl'};theme=a
 async function derive(p,s){const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:s,iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},true,['encrypt','decrypt'])}
 async function encrypt(data,k){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(data)));return {iv:b64(iv),data:b64(ct)}}
 async function decrypt(obj,k){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(obj.iv)},k,unb64(obj.data));return JSON.parse(new TextDecoder().decode(pt))}
-function hasVault(){return !!localStorage.getItem(STORE)}
-function isLegacyVault(){return hasVault()&&localStorage.getItem(AUTH)!=='pin_v1'}
+function hasVault(){return !!localStorage.getItem(STORE)||!!localStorage.getItem('passkeep_vault_v2')}
+function isLegacyVault(){return hasVault()&&!localStorage.getItem('passkeep_vault_v2')}
 function validPin(p){return /^[0-9]{4}$/.test(String(p||''))}
 function validUnlockPin(p){return validPin(p)||/^[0-9]{8,32}$/.test(String(p||''))}
 function unlockThrottleState(){try{return JSON.parse(localStorage.getItem('passkeep_unlock_throttle_v1')||'{}')}catch{return {}}}
@@ -331,7 +331,175 @@ $('fileInput').onchange=async e=>{if(!(await ensureWriteEntitlement())){e.target
 };
 function parseCSV(text){const first=text.split(/\r?\n/,1)[0]||'',sep=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':(first.match(/\t/g)||[]).length>(first.match(/;/g)||[]).length?'\t':',';let rows=[],row=[],v='',q=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&q&&text[i+1]==='"'){v+='"';i++}else if(c==='"')q=!q;else if(c===sep&&!q){row.push(v);v=''}else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&text[i+1]==='\n')i++;row.push(v);if(row.some(a=>a.trim()))rows.push(row);row=[];v=''}else v+=c}row.push(v);if(row.some(a=>a.trim()))rows.push(row);const heads=rows.shift().map(x=>x.replace(/^\ufeff/,''));return rows.map(r=>Object.fromEntries(heads.map((h,i)=>[h,r[i]||''])))}
 // Avoid navigating to submitted URLs; export only serializes vault fields.
-async function maybeAutoBiometricUnlock(){if(window.__passkeepAutoBioPending||!nativeReady()||!hasVault()||isLegacyVault())return;window.__passkeepAutoBioPending=true;try{const raw=await nativeSecureStorage().get('passkeep_unlock_key',false);window.__passkeepAutoBioPending=false;if(raw)$('biometricUnlock').click()}catch(e){window.__passkeepAutoBioPending=false;$('biometricStatus').textContent=e.message||'Déverrouillez le coffre avec le PIN.'}}window.addEventListener('passkeep-native-ready',()=>{updateNativeControls();maybeAutoBiometricUnlock()});gateMode();applyTheme(settings.theme);cloudPauseSave();navigate('vault');maybeAutoBiometricUnlock();
+async function maybeAutoBiometricUnlock(){if(window.__passkeepAutoBioPending||!nativeReady()||!hasVault()||isLegacyVault())return;window.__passkeepAutoBioPending=true;try{const raw=await nativeSecureStorage().get('passkeep_unlock_key',false);window.__passkeepAutoBioPending=false;if(raw)$('biometricUnlock').click()}catch(e){window.__passkeepAutoBioPending=false;$('biometricStatus').textContent=e.message||'Déverrouillez le coffre avec le PIN.'}}window.addEventListener('passkeep-native-ready',()=>{updateNativeControls();maybeAutoBiometricUnlock()});
+/* Passkeep v2 runtime integration */
+v2Service = window.PasskeepV2?.createVaultV2Service({storage:localStorage,cryptoImpl:crypto});
+if(!v2Service) throw new Error('Le moteur de chiffrement Passkeep v2 est indisponible.');
+const v2StoreKey='passkeep_vault_v2';
+const v2Exists=()=>!!localStorage.getItem(v2StoreKey);
+const legacyBackupMatches=b=>!!b&&b.kind==='PasskeepBackup'&&b.version===1&&b.store&&b.salt===localStorage.getItem(SALT)&&JSON.stringify(b.store)===JSON.stringify(JSON.parse(localStorage.getItem(STORE)||'null'));
+gateMode=function(){
+ const v2=v2Exists(),old=hasVault()&&!v2;
+ $('gateTitle').textContent=v2?'Ouvrir Passkeep':old?'Sécuriser votre ancien coffre':'Créer votre secret maître';
+ $('gateText').textContent=v2?'Saisissez votre secret maître pour déverrouiller le coffre chiffré Argon2id.':old?'Déverrouillez votre ancien coffre, téléchargez sa sauvegarde chiffrée, puis migrez-le vers le nouveau chiffrement.':'Créez une phrase secrète robuste (14 caractères minimum). Un code PIN à 4 chiffres ne protège pas le coffre.';
+ $('legacyMasterWrap').classList.toggle('hidden',!old);
+ $('pinWrap').classList.remove('hidden');
+ $('pinConfirmWrap').classList.toggle('hidden',v2);
+ $('legacyMaster').value=$('pin').value=$('pinConfirm').value='';
+ $('pin').type='password';$('pin').maxLength=1024;$('pin').inputMode='text';$('pin').removeAttribute('pattern');
+ $('pinLabel').textContent=old?'Nouveau secret maître Passkeep':'Secret maître Passkeep';
+ $('pin').placeholder='Phrase secrète (14 caractères minimum)';
+ $('pinConfirm').maxLength=1024;
+ $('legacyMaster').placeholder='Ancien PIN ou mot de passe';
+ $('openRecovery').classList.toggle('hidden',!v2);
+ $('unlockBtn').textContent=v2?'Déverrouiller':old?'Migrer vers le coffre sécurisé v2':'Créer le coffre sécurisé';
+ $('gateMsg').classList.add('hidden');updateNativeControls();
+};
+const oldCloudResume=cloudResume;
+cloudResume=async function(){
+ if(v2Session||v2Exists()){cloudStatus('Coffre v2 local sécurisé. Synchronisation Cloud v2 en attente de validation et déploiement du schéma Worker. Aucune donnée v1 n’est envoyée.');return}
+ return oldCloudResume();
+};
+async function openV2Session(records){
+ vault=records;key={passkeepV2Session:true};v2Session=true;recoveryKey=null;clearUnlockThrottle();setAppOpen();
+}
+$('unlockBtn').onclick=async()=>{
+ let attemptedUnlock=false;
+ try{
+  const secret=$('pin').value;
+  const exists=v2Exists(),old=hasVault()&&!exists;
+  if(exists){
+   assertUnlockAllowed();attemptedUnlock=true;
+   const opened=await v2Service.unlock(secret);
+   await openV2Session(opened.records);return;
+  }
+  if(old){
+   const oldSecret=$('legacyMaster').value;
+   if(!oldSecret)throw Error('Saisissez votre ancien PIN ou mot de passe pour ouvrir le coffre.');
+   if(secret.length<14)throw Error('Le nouveau secret maître doit contenir au moins 14 caractères.');
+   if(secret!==$('pinConfirm').value)throw Error('Les deux secrets maîtres ne correspondent pas.');
+   assertUnlockAllowed();attemptedUnlock=true;
+   const oldKey=await derive(oldSecret,unb64(localStorage.getItem(SALT)));
+   const records=await decrypt(JSON.parse(localStorage.getItem(STORE)),oldKey);
+   if(!Array.isArray(records))throw Error('Ancien coffre illisible. Aucune donnée n’a été modifiée.');
+   const backup=backupPayload();
+   await download(backupBlob(),backupName());
+   if(!confirm('La sauvegarde chiffrée de l’ancien coffre a été téléchargée. Vérifiez sa présence dans Téléchargements avant de poursuivre la migration. Continuer ?'))return;
+   const result=await v2Service.migrateUnlockedV1({
+    records,masterPassword:secret,encryptedV1Backup:backup,
+    verifyBackup:async b=>legacyBackupMatches(b)
+   });
+   pendingRecoveryCode=result.recoveryCode;
+   $('recoveryCode').textContent=pendingRecoveryCode;
+   await openV2Session(records);
+   show('recoveryModal');
+   toast('Migration v2 terminée. Conservez immédiatement votre nouvelle clé de secours.');
+   return;
+  }
+  if(secret.length<14)throw Error('Le secret maître doit contenir au moins 14 caractères.');
+  if(secret!==$('pinConfirm').value)throw Error('Les deux secrets maîtres ne correspondent pas.');
+  const created=await v2Service.create([],secret);
+  pendingRecoveryCode=created.recoveryCode;
+  $('recoveryCode').textContent=pendingRecoveryCode;
+  await openV2Session([]);
+  show('recoveryModal');
+  toast('Coffre v2 créé. Téléchargez et conservez la clé de secours.');
+ }catch(e){
+  if(attemptedUnlock)recordUnlockFailure();
+  key=null;v2Session=false;vault=[];
+  gateError(e.message||'Impossible de déverrouiller ou créer le coffre.');
+ }
+};
+persist=async function(){
+ if(v2Session){await v2Service.saveRecords(vault);return}
+ localStorage.setItem(STORE,JSON.stringify(await encrypt(vault,key)));
+ if(recoveryKey)localStorage.setItem(RECOVERY,JSON.stringify(await encrypt(vault,recoveryKey)));
+ if(key&&cloudClient?.started)cloudClient.notifyLocalChange('default');
+};
+lock=function(){
+ if(!key)return;
+ if(v2Session)v2Service.lock();
+ key=null;v2Session=false;recoveryKey=null;vault=[];autoLocked=true;
+ app.classList.add('hidden');gateMode();gate.classList.remove('hidden');
+};
+$('openRecovery').onclick=()=>{recoveryCandidate=null;$('resetFields').classList.add('hidden');$('recoveryInput').value='';$('newMaster').value='';$('newMaster2').value='';show('recoverModal')};
+$('verifyRecovery').onclick=async()=>{
+ try{
+  const opened=await v2Service.recover($('recoveryInput').value);
+  recoveryCandidate={v2:true,records:opened.records};
+  $('resetFields').classList.remove('hidden');
+  toast('Clé de secours vérifiée. Définissez un nouveau secret maître.');
+ }catch(e){recoveryCandidate=null;toast('Clé de secours incorrecte ou coffre illisible.')}
+};
+$('resetMaster').onclick=async()=>{
+ try{
+  const p=$('newMaster').value;
+  if(!recoveryCandidate?.v2)throw Error('Vérifiez d’abord la clé de secours.');
+  if(p.length<14)throw Error('Le secret maître doit contenir au moins 14 caractères.');
+  if(p!==$('newMaster2').value)throw Error('Les deux secrets maîtres ne correspondent pas.');
+  await v2Service.changeMasterPassword(p);
+  const records=recoveryCandidate.records;recoveryCandidate=null;
+  close('recoverModal');await openV2Session(records);
+  toast('Secret maître renouvelé. La clé de secours existante reste valable.');
+ }catch(e){toast(e.message||'Impossible de renouveler le secret maître.')}
+};
+$('biometricUnlock').onclick=async()=>{
+ try{
+  if(!nativeReady())throw Error('La biométrie est disponible uniquement dans l’APK Android.');
+  await nativeBiometric().authenticate({reason:'Déverrouiller le coffre Passkeep',allowDeviceCredential:true,androidSubtitle:'Confirmer votre identité'});
+  const code=await nativeSecureStorage().get('passkeep_recovery_key_v2',false);
+  if(!code)throw Error('Aucune clé biométrique v2 enregistrée. Déverrouillez avec le secret maître puis activez la biométrie.');
+  const opened=await v2Service.recover(String(code));await openV2Session(opened.records);
+ }catch(e){key=null;v2Session=false;gateError(e.message||'Authentification biométrique annulée.')}
+};
+$('enableBiometric').onclick=async()=>{
+ try{
+  if(!nativeReady())throw Error('Cette option est disponible uniquement dans l’APK Passkeep.');
+  await nativeBiometric().authenticate({reason:'Autoriser le déverrouillage rapide Passkeep',allowDeviceCredential:true,androidSubtitle:'Empreinte ou code écran'});
+  const code=await v2Service.rotateRecoveryKey();
+  await nativeSecureStorage().set('passkeep_recovery_key_v2',code,false,false);
+  pendingRecoveryCode=code;$('recoveryCode').textContent=code;
+  $('biometricStatus').textContent='Biométrie activée via stockage sécurisé Android.';
+  show('recoveryModal');toast('Nouvelle clé de secours créée et protégée sur cet appareil.');
+ }catch(e){$('biometricStatus').textContent=e.message;toast(e.message)}
+};
+$('disableBiometric').onclick=async()=>{try{if(nativeReady())await nativeSecureStorage().remove('passkeep_recovery_key_v2');$('biometricStatus').textContent='Déverrouillage biométrique désactivé.';toast('Biométrie désactivée.')}catch(e){toast(e.message)}};
+clearBiometricKey=async()=>{try{if(nativeReady()){await nativeSecureStorage().remove('passkeep_unlock_key');await nativeSecureStorage().remove('passkeep_recovery_key_v2')}}catch(e){}};
+$('rotateRecovery').onclick=async()=>{
+ try{
+  if(!v2Session)throw Error('Déverrouillez le coffre v2 avant de renouveler la clé.');
+  if(!confirm('La clé de secours actuelle sera remplacée. Téléchargez et conservez immédiatement la nouvelle clé. Continuer ?'))return;
+  pendingRecoveryCode=await v2Service.rotateRecoveryKey();
+  $('recoveryCode').textContent=pendingRecoveryCode;show('recoveryModal');
+ }catch(e){toast(e.message||'Renouvellement impossible.')}
+};
+backupPayload=function(){
+ if(v2Exists())return {kind:'PasskeepBackup',version:2,cryptoVersion:2,createdAt:new Date().toISOString(),localState:JSON.parse(localStorage.getItem(v2StoreKey)),cloudSnapshot:v2Service.getCloudSnapshot()};
+ return {kind:'PasskeepBackup',version:1,authScheme:localStorage.getItem(AUTH)||'legacy-master',createdAt:new Date().toISOString(),salt:localStorage.getItem(SALT),store:JSON.parse(localStorage.getItem(STORE)),recovery:localStorage.getItem(RECOVERY),wrap:localStorage.getItem(WRAP)};
+};
+backupName=function(){return 'Passkeep_Backup_'+new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z').replace('T','_')+(v2Exists()?'.passkeep':'.gdm')};
+$('restoreBackup').onclick=async()=>{
+ try{
+  if(!selectedBackupFile&&!selectedBackupText)throw Error('Choisissez une sauvegarde locale ou Google Drive.');
+  const raw=selectedBackupText??await selectedBackupFile.text(),data=JSON.parse(raw);
+  if(data.kind!=='PasskeepBackup')throw Error('Format de sauvegarde Passkeep non reconnu.');
+  if(data.version===2&&data.cryptoVersion===2&&data.cloudSnapshot){
+   if(!confirm('La sauvegarde chiffrée v2 sera restaurée. Le coffre local actuel sera conservé dans une copie de sécurité avant remplacement. Continuer ?'))return;
+   const recoveryCode=$('backupPassword').value;
+   if(!recoveryCode)throw Error('Saisissez la clé de secours de cette sauvegarde.');
+   const newMaster=prompt('Définissez un nouveau secret maître pour cet appareil (14 caractères minimum).');
+   if(!newMaster||newMaster.length<14)throw Error('Secret maître absent ou trop court.');
+   if(hasVault())localStorage.setItem('passkeep_pre_restore_'+Date.now(),JSON.stringify(backupPayload()));
+   const opened=await v2Service.restoreFromCloud(data.cloudSnapshot,recoveryCode,newMaster);
+   await openV2Session(opened.records);navigate('vault');toast('Sauvegarde v2 restaurée et vérifiée.');return;
+  }
+  throw Error('Cette sauvegarde v1 doit être restaurée dans une version compatible avant migration vers v2.');
+ }catch(e){toast('Restauration impossible : '+(e.message||'fichier invalide'))}
+};
+const oldCloudRestore=$('cloudRestoreNow').onclick;
+$('cloudRestoreNow').onclick=async()=>{if(v2Session||v2Exists()){cloudStatus('Restauration Cloud v2 indisponible tant que le Worker central n’a pas reçu et déployé la validation du schéma v2.',true);return}if(oldCloudRestore)await oldCloudRestore()};
+
+gateMode();applyTheme(settings.theme);cloudPauseSave();navigate('vault');maybeAutoBiometricUnlock();
 })();
 </script></body></html>
 
