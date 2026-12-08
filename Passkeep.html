@@ -288,7 +288,7 @@ function assertSafeXlsxArchive(buffer){
   const flags=view.getUint16(cursor+8,true),method=view.getUint16(cursor+10,true),compressed=view.getUint32(cursor+20,true),uncompressed=view.getUint32(cursor+24,true),nameLength=view.getUint16(cursor+28,true),extraLength=view.getUint16(cursor+30,true),commentLength=view.getUint16(cursor+32,true),localOffset=view.getUint32(cursor+42,true);
   if((flags&0x41)!==0||(method!==0&&method!==8)||uncompressed>20*1024*1024||(compressed===0&&uncompressed>0)||(compressed>0&&uncompressed/compressed>100)||localOffset+30>centralOffset)throw Error('Entrée XLSX chiffrée, trop volumineuse ou compression anormale.');
   const nameStart=cursor+46,name=new TextDecoder().decode(bytes.subarray(nameStart,nameStart+nameLength));
-  if(name.startsWith('/')||name.includes('\\')||/(^|\\/)\\.\\.(\\/|$)/.test(name)||/vbaProject\\.bin|^xl\\/externalLinks\\//i.test(name))throw Error('Chemin, macro ou lien externe interdit dans le classeur.');
+  const lowerName=name.toLowerCase();if(name.startsWith('/')||name.includes('\\\\')||name.split('/').includes('..')||lowerName.endsWith('vbaproject.bin')||lowerName.startsWith('xl/externallinks/'))throw Error('Chemin, macro ou lien externe interdit dans le classeur.');
   if(view.getUint32(localOffset,true)!==0x04034b50)throw Error('En-tête local ZIP invalide.');
   const localNameLength=view.getUint16(localOffset+26,true),localExtraLength=view.getUint16(localOffset+28,true),localNameStart=localOffset+30;
   const localName=new TextDecoder().decode(bytes.subarray(localNameStart,localNameStart+localNameLength));
