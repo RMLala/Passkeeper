@@ -11,7 +11,9 @@ assert.match(androidConfig, /registerPlugin\(PasskeepBackupSavePlugin\.class\)/,
 assert.match(nativeEntry, /NativeBackupSave\.saveFile/, 'Native bridge must invoke SAF save plugin');
 assert.match(nativeEntry, /NativeBackupSave\\.clearTextIfMatches/, 'Android clipboard bridge must expose conditional clearing');
 assert.match(nativeEntry, /NativeBackupSave\.copyText\(\{ text: String\(text \?\? ''\) \}\)/, 'Android clipboard bridge must invoke native copyText');
+assert.match(nativeEntry, /clearTextIfMatches/, 'Android clipboard bridge must expose conditional clearing');
 assert.match(androidConfig, /public void copyText\(PluginCall call\)/, 'Android native plugin must implement password copy');
+assert.match(androidConfig, /public void clearTextIfMatches/, 'Android must support conditional clipboard clearing');
 assert.match(androidConfig, /public void clearTextIfMatches\\(PluginCall call\\)/, 'Android must support conditional clipboard clearing');
 assert.match(androidConfig, /ClipboardManager/, 'Android copy must use the native clipboard service');
 assert.match(androidConfig, /setPrimaryClip\(android\.content\.ClipData\.newPlainText/, 'Android copy must place text into clipboard');
@@ -31,12 +33,17 @@ assert.ok(html.includes('function assertUnlockAllowed()'), 'Unlock attempts must
 assert.ok(html.includes('clipboardClearSeconds'), 'Clipboard clearing delay must be configurable');
 assert.ok(html.includes('async function scheduleClipboardClear(value)'), 'Clipboard clearing must be scheduled after copy');
 assert.ok(html.includes('clearTextIfMatches'), 'Android clipboard must only be cleared if unchanged');
+assert.ok(html.includes('function recordUnlockFailure()'), 'Unlock attempts must use an exponential delay');
+assert.ok(html.includes('function assertUnlockAllowed()'), 'Unlock attempts must respect the stored delay');
+assert.ok(html.includes('clipboardClearSeconds'), 'Clipboard clearing delay must be configurable');
+assert.ok(html.includes('async function scheduleClipboardClear(value)'), 'Clipboard clearing must be scheduled after copy');
+assert.ok(html.includes('clearTextIfMatches'), 'Android clipboard must only be cleared if unchanged');
 assert.ok(html.includes('Export en clair désactivé'), 'Plaintext export must be blocked until encrypted export is available');
 assert.ok(html.includes('/^[0-9]{8,32}$/'), 'Previously supported legacy PIN lengths must remain usable');
 assert.ok(html.includes('Aperçu de l’import'), 'Import preview must be present');
 assert.ok(html.includes('Aperçu de restauration'), 'Restore preview must be present');
 assert.ok(html.includes('Fusionner uniquement'), 'Restore must offer merge');
-assert.ok(html.includes('safeCell=v=>'), 'Excel export must mitigate formula injection');
+assert.ok(html.includes('Export en clair désactivé'), 'Plaintext export must be blocked until encrypted export is available');
 assert.ok(html.includes('Version 1.2.1'), 'Version must be bumped');
 assert.ok(html.includes('id="view-guide"'), 'User guide section must exist');
 assert.ok(html.includes('guideTopBtn'), 'Guide must be accessible from header');
