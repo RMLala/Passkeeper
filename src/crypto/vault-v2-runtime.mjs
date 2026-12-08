@@ -1,6 +1,6 @@
 import {
   KDF_POLICY, deriveMasterWrappingKey, createVaultKeyMaterial,
-  encryptVault, decryptVault, wrapDek, unwrapDek,
+  encryptVault, decryptVault, wrapDek, unwrapDek, unwrapDekRaw,
   createRecoveryKey, recoveryKeyToCode, importRecoveryKey,
   publicKdfMetadata, unb64
 } from './vault-v2.js';
@@ -70,7 +70,8 @@ export function createVaultV2Service({
         },
         cloudSnapshot: buildCloudSnapshotV2(vault, recoveryEnvelope),
         recoveryCode: recoveryKeyToCode(recoveryRaw),
-        dek: material.key
+        dek: material.key,
+        masterKey
       };
     } finally {
       material.raw.fill(0);
@@ -84,24 +85,27 @@ export function createVaultV2Service({
     store.setItem(PENDING_KEY, serialized);
     const staged = parseStored(store, PENDING_KEY);
     const salt = unb64(staged.kdf.salt);
-    if (!active?.masterPassword) throw new Error('Secret maître absent pendant la validation du coffre.');
-    const checkKey = await deriveMasterWrappingKey({
-      password: active.masterPassword, salt, params: kdfParamsOf(staged.kdf), argon2id, cryptoImpl
-    });
-    const checkDek = await unwrapDek(staged.masterEnvelope, checkKey, cryptoImpl);
-    const checkRecords = await decryptVault(staged.vault, checkDek, cryptoImpl);
+    const checkRecords = await decryptVault(staged.vault, active.dek, cryptoImpl);
     if (!sameRecords(checkRecords, expectedRecords)) throw new Error('Contrôle après chiffrement échoué.');
-    store.setItem(LOCAL_KEY, serialized);
-    store.setItem(CLOUD_KEY, json(buildCloudSnapshotV2(staged.vault, staged.recoveryEnvelope)));
-    store.setItem(VERSION_KEY, '2');
-    store.removeItem(PENDING_KEY);
+    const previousLocal = store.getItem(LOCAL_KEY), previousCloud = store.getItem(CLOUD_KEY), previousVersion = store.getItem(VERSION_KEY);
+    try {
+      store.setItem(LOCAL_KEY, serialized);
+      store.setItem(CLOUD_KEY, json(buildCloudSnapshotV2(staged.vault, staged.recoveryEnvelope)));
+      store.setItem(VERSION_KEY, '2');
+      store.removeItem(PENDING_KEY);
+    } catch (error) {
+      if (previousLocal === null) store.removeItem(LOCAL_KEY); else store.setItem(LOCAL_KEY, previousLocal);
+      if (previousCloud === null) store.removeItem(CLOUD_KEY); else store.setItem(CLOUD_KEY, previousCloud);
+      if (previousVersion === null) store.removeItem(VERSION_KEY); else store.setItem(VERSION_KEY, previousVersion);
+      throw error;
+    }
   }
 
   async function create(records, masterPassword) {
     if (store.getItem(LOCAL_KEY)) throw new Error('Un coffre v2 existe déjà.');
     const built = await makeState(records, masterPassword);
     const previous = active;
-    active = { dek: built.dek, masterPassword };
+    active = { dek: built.dek, masterPassword, masterKey: built.masterKey };
     try {
       await commitState(built.localState, records);
       return { recoveryCode: built.recoveryCode, cloudSnapshot: built.cloudSnapshot };
@@ -145,7 +149,7 @@ export function createVaultV2Service({
     });
     const dek = await unwrapDek(state.masterEnvelope, key, cryptoImpl);
     const records = await decryptVault(state.vault, dek, cryptoImpl);
-    active = { dek, masterPassword };
+    active = { dek, masterPassword, masterKey: key };
     return { records, save: saveRecords, lock };
   }
 
@@ -158,8 +162,80 @@ export function createVaultV2Service({
     const recoveryKey = await importRecoveryKey(recoveryCode, cryptoImpl);
     const dek = await unwrapDek(envelope, recoveryKey, cryptoImpl);
     const records = await decryptVault(vault, dek, cryptoImpl);
-    active = { dek, masterPassword: null };
+    active = { dek, masterPassword: null, recoveryKey };
     return { records, save: saveRecords, lock };
+  }
+
+
+  async function changeMasterPassword(newPassword) {
+    if (!active?.dek) throw new Error('Coffre verrouillé.');
+    const old = parseStored(store, LOCAL_KEY);
+    const salt = cryptoImpl.getRandomValues(new Uint8Array(16));
+    const masterKey = await deriveMasterWrappingKey({ password: newPassword, salt, params: KDF_POLICY, argon2id, cryptoImpl });
+    let raw;
+    if (active.masterKey) raw = await unwrapDekRaw(old.masterEnvelope, active.masterKey, cryptoImpl);
+    else if (active.recoveryKey) raw = await unwrapDekRaw(old.recoveryEnvelope, active.recoveryKey, cryptoImpl);
+    else throw new Error('Aucune clé de déverrouillage disponible pour changer le secret maître.');
+    try {
+      const masterEnvelope = await wrapDek(raw, masterKey, 'master', cryptoImpl);
+      const next = { ...old, kdf: publicKdfMetadata(salt, KDF_POLICY), masterEnvelope };
+      const verifyRaw = await unwrapDekRaw(masterEnvelope, masterKey, cryptoImpl);
+      try { if (verifyRaw.length !== 32) throw new Error('Validation de la nouvelle enveloppe impossible.'); }
+      finally { verifyRaw.fill(0); }
+      store.setItem(PENDING_KEY, json(next));
+      store.setItem(LOCAL_KEY, json(next));
+      store.setItem(VERSION_KEY, '2');
+      store.removeItem(PENDING_KEY);
+      active.masterPassword = newPassword;
+      active.masterKey = masterKey;
+      return true;
+    } finally { raw.fill(0); salt.fill(0); }
+  }
+
+  async function rotateRecoveryKey() {
+    if (!active?.dek) throw new Error('Coffre verrouillé.');
+    const old = parseStored(store, LOCAL_KEY);
+    let raw;
+    if (active.masterKey) raw = await unwrapDekRaw(old.masterEnvelope, active.masterKey, cryptoImpl);
+    else if (active.recoveryKey) raw = await unwrapDekRaw(old.recoveryEnvelope, active.recoveryKey, cryptoImpl);
+    else throw new Error('Aucune clé de déverrouillage disponible pour renouveler la clé de secours.');
+    const recoveryRaw = createRecoveryKey(cryptoImpl);
+    try {
+      const recoveryKey = await cryptoImpl.subtle.importKey('raw', recoveryRaw, { name: 'AES-GCM' }, false, ['encrypt','decrypt']);
+      const recoveryEnvelope = await wrapDek(raw, recoveryKey, 'recovery', cryptoImpl);
+      const next = { ...old, recoveryEnvelope };
+      store.setItem(PENDING_KEY, json(next));
+      store.setItem(LOCAL_KEY, json(next));
+      store.setItem(CLOUD_KEY, json(buildCloudSnapshotV2(next.vault, recoveryEnvelope)));
+      store.removeItem(PENDING_KEY);
+      active.recoveryKey = recoveryKey;
+      return recoveryKeyToCode(recoveryRaw);
+    } finally { raw.fill(0); recoveryRaw.fill(0); }
+  }
+
+  async function restoreFromCloud(snapshot, recoveryCode, newMasterPassword) {
+    const { validateCloudSnapshotV2 } = await import('../../cloud/snapshot-v2.js');
+    validateCloudSnapshotV2(snapshot);
+    const recoveryKey = await importRecoveryKey(recoveryCode, cryptoImpl);
+    const raw = await unwrapDekRaw(snapshot.recoveryEnvelope, recoveryKey, cryptoImpl);
+    const salt = cryptoImpl.getRandomValues(new Uint8Array(16));
+    try {
+      const masterKey = await deriveMasterWrappingKey({ password: newMasterPassword, salt, params: KDF_POLICY, argon2id, cryptoImpl });
+      const masterEnvelope = await wrapDek(raw, masterKey, 'master', cryptoImpl);
+      const localState = {
+        version: 2, kdf: publicKdfMetadata(salt, KDF_POLICY), masterEnvelope,
+        recoveryEnvelope: snapshot.recoveryEnvelope, vault: snapshot.vault
+      };
+      const dek = await cryptoImpl.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt','decrypt']);
+      const records = await decryptVault(snapshot.vault, dek, cryptoImpl);
+      store.setItem(PENDING_KEY, json(localState));
+      store.setItem(LOCAL_KEY, json(localState));
+      store.setItem(CLOUD_KEY, json(snapshot));
+      store.setItem(VERSION_KEY, '2');
+      store.removeItem(PENDING_KEY);
+      active = { dek, masterPassword: newMasterPassword, masterKey, recoveryKey };
+      return { records, save: saveRecords, lock };
+    } finally { raw.fill(0); salt.fill(0); }
   }
 
   async function saveRecords(records) {
@@ -179,7 +255,7 @@ export function createVaultV2Service({
   function getCloudSnapshot() { return parseStored(store, CLOUD_KEY); }
   function hasV2Vault() { return !!store.getItem(LOCAL_KEY); }
 
-  return Object.freeze({ create, migrateUnlockedV1, unlock, recover, lock, saveRecords, getCloudSnapshot, hasV2Vault });
+  return Object.freeze({ create, migrateUnlockedV1, unlock, recover, restoreFromCloud, changeMasterPassword, rotateRecoveryKey, lock, saveRecords, getCloudSnapshot, hasV2Vault });
 }
 
 export const PASSKEEP_V2_STORAGE_KEYS = Object.freeze({ LOCAL_KEY, CLOUD_KEY, PENDING_KEY, VERSION_KEY });
