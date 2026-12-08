@@ -53,7 +53,7 @@ test('migration exige une sauvegarde v1 vérifiée et conserve les anciennes don
   const service = createVaultV2Service({ storage, cryptoImpl: webcrypto, argon2id: testKdf });
   await assert.rejects(() => service.migrateUnlockedV1({
     records: sample, masterPassword: phrase, encryptedV1Backup: null, verifyBackup: async () => true
-  }), /sauvegarde chiffrée v1 obligatoire/i);
+  }), /sauvegarde chiffrée v1 (est )?obligatoire/i);
   const result = await service.migrateUnlockedV1({
     records: sample,
     masterPassword: phrase,
