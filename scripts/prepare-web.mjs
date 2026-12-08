@@ -3,7 +3,9 @@ import { createHash } from 'node:crypto';
 
 const html = await readFile(new URL('../Passkeep.html', import.meta.url), 'utf8');
 const cloudSdk = await readFile(new URL('../cloud/appforge-cloud-sync.js', import.meta.url), 'utf8');
-const safeSdk = cloudSdk.replace(/<\\/script/gi, '<\\\\/script');
+const scriptEnd = '<' + '/' + 'script';
+const escapedScriptEnd = '<' + String.fromCharCode(92) + '/' + 'script';
+const safeSdk = cloudSdk.replace(new RegExp(scriptEnd, 'gi'), escapedScriptEnd);
 
 function withStrictCsp(source) {
   const hashes = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
@@ -35,7 +37,7 @@ const webHtml = withStrictCsp(webSource);
 await writeFile(new URL('../web/index.html', import.meta.url), webHtml.trimEnd() + '\n');
 
 const xlsx = await readFile(new URL('../node_modules/xlsx/dist/xlsx.full.min.js', import.meta.url), 'utf8');
-const standaloneSource = html.replace('</head>', '<script>' + safeSdk + '</script><script>' + xlsx.replace(/<\\/script/gi, '<\\\\/script') + '</script></head>');
+const standaloneSource = html.replace('</head>', '<script>' + safeSdk + '</script><script>' + xlsx.replace(new RegExp(scriptEnd, 'gi'), escapedScriptEnd) + '</script></head>');
 const standaloneHtml = withStrictCsp(standaloneSource);
 await writeFile(new URL('../Passkeep-Standalone.html', import.meta.url), standaloneHtml.trimEnd() + '\n');
 await mkdir(new URL('../public/', import.meta.url), { recursive: true });
