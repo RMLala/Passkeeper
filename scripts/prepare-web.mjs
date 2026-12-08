@@ -18,7 +18,8 @@ const v2Build = await build({
     rollupOptions: { output: { inlineDynamicImports: true } }
   }
 });
-const v2Chunk = v2Build.output.find(item => item.type === 'chunk');
+const v2Outputs = Array.isArray(v2Build) ? v2Build.flatMap(item => item.output || []) : (v2Build.output || []);
+const v2Chunk = v2Outputs.find(item => item.type === 'chunk');
 if (!v2Chunk?.code) throw new Error('Bundle cryptographique Passkeep v2 introuvable.');
 const safeV2Bundle = v2Chunk.code.replace(new RegExp(scriptEnd, 'gi'), escapedScriptEnd);
 const safeSdk = cloudSdk.replace(new RegExp(scriptEnd, 'gi'), escapedScriptEnd);
