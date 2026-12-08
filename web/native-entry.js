@@ -4,11 +4,16 @@ const NativeBackupSave = registerPlugin('PasskeepBackupSave');
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import * as XLSX from 'xlsx';
 window.PasskeepBiometricAuth = BiometricAuth;
 window.PasskeepSecureStorage = SecureStorage;
-window.XLSX = XLSX;
 window.PasskeepFiles = {
+  async loadXLSX() {
+    if (!window.XLSX) {
+      const module = await import('xlsx');
+      window.XLSX = module.default || module;
+    }
+    return window.XLSX;
+  },
   async copy(text) {
     if (!window.Capacitor?.isNativePlatform?.()) throw new Error('Copie native indisponible.');
     return await NativeBackupSave.copyText({ text: String(text ?? '') });
