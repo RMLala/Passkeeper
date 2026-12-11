@@ -119,7 +119,7 @@ assert.ok(html.includes('id="cloudDeleteSnapshot"'), 'Cloud snapshot deletion mu
 assert.ok(html.includes('id="cloudPauseToggle"'), 'Cloud sync must be pausable');
 assert.ok(html.includes('deleteRemoteSnapshot'), 'Cloud deletion must use Worker API');
 assert.ok(html.includes('settings.cloudPaused'), 'Cloud deletion must pause sync to avoid immediate re-upload');
-assert.ok(html.includes("if(!navigator.onLine)throw Error('Connexion Internet obligatoire pour démarrer ou vérifier l’essai 72 h.'"), 'Trial start requires network');
+assert.ok(html.includes("if(!navigator.onLine)throw Error('Connexion Internet obligatoire pour démarrer ou vérifier l’essai de 7 jours.'"), 'Trial start requires network');
 
 assert.ok(!html.includes('Passkeep v1.0.2'), 'No stale footer version should remain');
 assert.ok(!html.includes('Passkeep · version 1.0.2'), 'About version must be updated');
