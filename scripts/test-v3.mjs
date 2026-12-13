@@ -150,7 +150,15 @@ assert.ok(html.includes('id="cloudDeleteSnapshot"'), 'Cloud snapshot deletion mu
 assert.ok(html.includes('id="cloudPauseToggle"'), 'Cloud sync must be pausable');
 assert.ok(html.includes('deleteRemoteSnapshot'), 'Cloud deletion must use Worker API');
 assert.ok(html.includes('settings.cloudPaused'), 'Cloud deletion must pause sync to avoid immediate re-upload');
-assert.ok(html.includes("if(!navigator.onLine)throw Error('Connexion Internet obligatoire pour démarrer ou vérifier l’essai 72 h.'"), 'Trial start requires network');
+assert.ok(html.includes("if(!navigator.onLine)throw Error('Connexion Internet obligatoire pour démarrer ou vérifier l’essai de 7 jours.'"), 'Trial start requires network');
+assert.ok(html.includes('Essai 7 jours'), 'Passkeep must present the 7-day trial consistently');
+assert.ok(html.includes('id="modeLocal"') && html.includes('id="modeCloud"'), 'Local and Cloud storage modes must be selectable');
+assert.ok(html.includes('id="shareBackup"'), 'Encrypted backup sharing must be available');
+assert.ok(html.includes('v2Service.exportEncryptedBackup()'), 'V2 local backups must export encrypted v2 state');
+assert.ok(html.includes('v2Service.restoreEncryptedBackup(data,master)'), 'V2 local backups must restore through encrypted runtime');
+assert.ok(html.includes('Worker AppForge'), 'Cloud mode must disclose Worker v2 deployment dependency');
+assert.match(nativeEntry, /Share\\.share\\(/, 'Android must expose encrypted backup share sheet');
+assert.match(nativeEntry, /Filesystem\\.writeFile\\([\\s\\S]*Directory\\.Cache/, 'Shared backup must be staged in app cache before sharing');
 
 assert.ok(!html.includes('Passkeep v1.0.2'), 'No stale footer version should remain');
 assert.ok(!html.includes('Passkeep · version 1.0.2'), 'About version must be updated');

@@ -246,11 +246,37 @@ export function createVaultV2Service({
     return snapshot;
   }
 
+  function exportEncryptedBackup() {
+    const state = parseStored(store, LOCAL_KEY);
+    if (!state || state.version !== 2) throw new Error('Aucun coffre v2 local à sauvegarder.');
+    return { kind: 'PasskeepBackupV2', version: 2, createdAt: new Date().toISOString(), state };
+  }
+  async function openEncryptedBackup(backup, masterPassword) {
+    if (!backup || backup.kind !== 'PasskeepBackupV2' || backup.version !== 2 || !backup.state || backup.state.version !== 2) throw new Error('Format de sauvegarde Passkeep v2 non reconnu.');
+    const state = backup.state;
+    if (state.kdf?.name !== 'argon2id' || !state.kdf.salt || !state.masterEnvelope || !state.recoveryEnvelope || !state.vault) throw new Error('Sauvegarde chiffrée v2 incomplète ou invalide.');
+    if (typeof masterPassword !== 'string' || masterPassword.length < 14 || masterPassword.length > 1024) throw new Error('Saisissez le secret maître associé à cette sauvegarde (14 caractères minimum).');
+    const masterKey = await deriveMasterWrappingKey({ password: masterPassword, salt: unb64(state.kdf.salt), params: kdfParamsOf(state.kdf), argon2id, cryptoImpl });
+    const dek = await unwrapDek(state.masterEnvelope, masterKey, cryptoImpl);
+    const records = await decryptVault(state.vault, dek, cryptoImpl);
+    if (!Array.isArray(records) || records.length > 100000) throw new Error('Contenu de sauvegarde invalide.');
+    return { state, masterKey, dek, records };
+  }
+  async function inspectEncryptedBackup(backup, masterPassword) {
+    const opened = await openEncryptedBackup(backup, masterPassword);
+    return opened.records;
+  }
+  async function restoreEncryptedBackup(backup, masterPassword) {
+    const opened = await openEncryptedBackup(backup, masterPassword);
+    writeStateAtomically(store, opened.state, buildCloudSnapshotV2(opened.state.vault, opened.state.recoveryEnvelope));
+    active = { dek: opened.dek, masterPassword, masterKey: opened.masterKey };
+    return opened.records;
+  }
   function lock() { active = null; }
   function getCloudSnapshot() { return parseStored(store, CLOUD_KEY); }
   function hasV2Vault() { return !!store.getItem(LOCAL_KEY); }
 
-  return Object.freeze({ create, migrateUnlockedV1, unlock, recover, restoreFromCloud, changeMasterPassword, rotateRecoveryKey, lock, saveRecords, getCloudSnapshot, hasV2Vault });
+  return Object.freeze({ create, migrateUnlockedV1, unlock, recover, restoreFromCloud, exportEncryptedBackup, inspectEncryptedBackup, restoreEncryptedBackup, changeMasterPassword, rotateRecoveryKey, lock, saveRecords, getCloudSnapshot, hasV2Vault });
 }
 
 export const PASSKEEP_V2_STORAGE_KEYS = Object.freeze({ LOCAL_KEY, CLOUD_KEY, PENDING_KEY, VERSION_KEY });

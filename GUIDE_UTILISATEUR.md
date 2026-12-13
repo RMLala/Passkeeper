@@ -40,7 +40,7 @@
 - La restauration multi-appareils Cloud v2 doit être validée après déploiement du Worker; la sauvegarde locale chiffrée .passkeep permet déjà le transfert manuel via clé de secours.
 
 ## 7. Droits par licence
-- Essai : 72 heures, activation centralisée en ligne.
+- Essai : 7 jourseures, activation centralisée en ligne.
 - Mensuelle et annuelle : droits selon l'entitlement réellement retourné par AppForge.
 - Lifetime : sans expiration de licence, sans présumer un quota Cloud illimité.
 - Après expiration, le coffre local doit rester consultable et sauvegardable; les écritures et imports suivent les droits de licence.
@@ -58,3 +58,10 @@
 - Migration v1 : ne continuez pas avant d'avoir vérifié la sauvegarde chiffrée téléchargée.
 - Restauration : vérifiez la provenance du fichier et la clé de secours avant de remplacer un coffre.
 - Cloud v2 : si l'application indique que le Worker n'est pas encore déployé, conservez la sauvegarde locale; aucune synchronisation v1 ne sera tentée avec le coffre v2.
+
+## Choix du mode de stockage (Passkeep v2)
+- **Stockage local** : aucune synchronisation automatique. Le coffre reste chiffré sur l'appareil.
+- **Sauvegarde chiffrée** : export .passkeep protégé par le chiffrement v2; la restauration demande le secret maître.
+- **Google Drive / partage** : sur Android, utilisez le partage système ou le sélecteur Enregistrer pour choisir Google Drive si son fournisseur est disponible. Passkeep ne demande pas d'identifiants Google et n'accède pas directement au compte Drive.
+- **Synchronisation AppForge Cloud** : choix mémorisé, mais indisponible tant que le Worker Cloud v2 n'est pas déployé et validé. Tant que cette dépendance n'est pas satisfaite, aucune donnée v2 n'est envoyée.
+- Changer de mode ne supprime ni le coffre local ni une sauvegarde distante.

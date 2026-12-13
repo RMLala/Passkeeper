@@ -39,6 +39,18 @@ window.PasskeepFiles = {
       reader.readAsDataURL(blob);
     });
     return await NativeBackupSave.saveFile({ name, data });
+  },
+  async share(blob, name) {
+    if (!window.Capacitor?.isNativePlatform?.()) throw new Error('Partage natif indisponible.');
+    const data = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Lecture du fichier chiffré impossible.'));
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.readAsDataURL(blob);
+    });
+    await Filesystem.writeFile({ path: name, data, directory: Directory.Cache, recursive: true });
+    const file = await Filesystem.getUri({ path: name, directory: Directory.Cache });
+    return await Share.share({ title: 'Sauvegarde Passkeep chiffrée', text: 'Fichier de sauvegarde Passkeep chiffré. Le secret maître reste nécessaire pour le restaurer.', url: file.uri, dialogTitle: 'Partager la sauvegarde chiffrée' });
   }
 };
 window.dispatchEvent(new Event('passkeep-native-ready'));

@@ -114,3 +114,33 @@ test('migration exige une sauvegarde v1 vérifiée et conserve les anciennes don
   assert.equal(storage.getItem('passkeep_auth'), 'legacy');
   assert.equal(service.hasV2Vault(), true);
 });
+
+
+test('sauvegarde locale v2 exportée chiffrée, inspectée et restaurée sans secret en clair', async () => {
+  const source = memoryStorage();
+  const sourceService = createVaultV2Service({ storage: source, cryptoImpl: webcrypto, argon2id: testKdf });
+  await sourceService.create(sample, phrase);
+  const backup = sourceService.exportEncryptedBackup();
+  assert.equal(backup.kind, 'PasskeepBackupV2');
+  assert.equal(backup.version, 2);
+  assert.ok(!JSON.stringify(backup).includes('"password":"secret"'));
+  const target = memoryStorage();
+  const targetService = createVaultV2Service({ storage: target, cryptoImpl: webcrypto, argon2id: testKdf });
+  assert.deepEqual(await targetService.inspectEncryptedBackup(backup, phrase), sample);
+  await assert.rejects(() => targetService.restoreEncryptedBackup(backup, 'mauvaise phrase maître 2026'));
+  assert.equal(targetService.hasV2Vault(), false, 'A failed restore must not write a vault');
+  assert.deepEqual(await targetService.restoreEncryptedBackup(backup, phrase), sample);
+  targetService.lock();
+  assert.deepEqual((await targetService.unlock(phrase)).records, sample);
+});
+
+test('une sauvegarde v2 altérée est refusée sans modifier le coffre local existant', async () => {
+  const storage = memoryStorage();
+  const service = createVaultV2Service({ storage, cryptoImpl: webcrypto, argon2id: testKdf });
+  await service.create(sample, phrase);
+  const before = storage.getItem(PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY);
+  const backup = service.exportEncryptedBackup();
+  backup.state.vault.ciphertext = 'tampered';
+  await assert.rejects(() => service.restoreEncryptedBackup(backup, phrase));
+  assert.equal(storage.getItem(PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY), before);
+});
