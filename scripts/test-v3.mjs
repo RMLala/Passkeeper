@@ -152,6 +152,7 @@ assert.ok(html.includes('deleteRemoteSnapshot'), 'Cloud deletion must use Worker
 assert.ok(html.includes('settings.cloudPaused'), 'Cloud deletion must pause sync to avoid immediate re-upload');
 assert.ok(html.includes("if(!navigator.onLine)throw Error('Connexion Internet obligatoire pour démarrer ou vérifier l’essai de 7 jours.'"), 'Trial start requires network');
 assert.ok(html.includes('Essai 7 jours'), 'Passkeep must present the 7-day trial consistently');
+assert.doesNotMatch(html, /72 h|72 heures|essai 72/i, 'No outdated 72-hour trial wording may remain');
 assert.ok(html.includes('id="modeLocal"') && html.includes('id="modeCloud"'), 'Local and Cloud storage modes must be selectable');
 assert.ok(html.includes('id="shareBackup"'), 'Encrypted backup sharing must be available');
 assert.ok(html.includes('v2Service.exportEncryptedBackup()'), 'V2 local backups must export encrypted v2 state');
