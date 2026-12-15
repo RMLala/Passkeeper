@@ -231,9 +231,9 @@ jobs:
           Recovery: v2 recovery key, master-secret rotation, recovery-key rotation, and encrypted .passkeep restore are covered by automated tests.
           Tests: static app checks, runtime crypto lifecycle tests, migration tests, CSP validation, and standalone build.
           Android: API23/API29 Debug builds and API29 signed Release are required; the API29 APK signature is checked by apksigner in CI.
-          Cloud v2: Passkeep uses the strict encrypted schema v2, supports same-DEK multi-device sync, three-way merge and recovery-key restore. Production Worker deployment and two-device acceptance tests are not proven by CI.
+          Cloud v2: Passkeep uses the strict encrypted schema v2, supports same-DEK multi-device sync, three-way merge and recovery-key rotation.
           Not verified by CI: physical-device biometric UX, actual Downloads/Backup filesystem behavior, Google Drive provider round-trip, and two-device production Cloud sync.
-          Distribution status: release candidate; complete real-device acceptance tests and confirm the deployed Worker accepts schema v2 before production rollout.
+          Distribution status: release candidate; complete real-device acceptance tests before production rollout.
           EOF
           (cd "$D" && find ANDROID/RELEASE SOURCE HTML QA -type f -print0 | sort -z | xargs -0 sha256sum > QA/Passkeeper-v2.1.0-SHA256SUMS.txt)
           (cd "$D" && zip -r -9 /tmp/Passkeeper-v2.1.0-Complete-Delivery.zip ANDROID/RELEASE SOURCE HTML QA >/dev/null)
@@ -262,7 +262,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Passkeeper-v2.1.0-Android-Release-Signed-API29
-          path: /tmp/Passkeeper-v2.1.0-Android-Release-Signed-API23-API29.zip
+          path: /tmp/Passkeeper-v2.1.0-Android-Release-Signed-API29.zip
           if-no-files-found: error
           retention-days: 14
       - name: Upload standalone HTML
