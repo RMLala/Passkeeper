@@ -63,6 +63,7 @@ test('rotation du secret maître, rotation de secours et restauration Cloud v2 s
   assert.deepEqual((await service.recover(newRecoveryCode)).records, sample);
 
   const cloudSnapshot = service.getCloudSnapshot();
+  assert.deepEqual(await service.openCloudSnapshot(cloudSnapshot), sample, 'an unlocked device can decrypt its shared V2 Cloud snapshot');
   const target = memoryStorage();
   const targetService = createVaultV2Service({ storage: target, cryptoImpl: webcrypto, argon2id: testKdf });
   const restored = await targetService.restoreFromCloud(
