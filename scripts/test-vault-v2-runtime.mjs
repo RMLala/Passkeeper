@@ -75,6 +75,28 @@ test('rotation du secret maître, rotation de secours et restauration Cloud v2 s
 });
 
 
+test('une rotation de clé de secours Cloud est adoptée sur un autre appareil sans remplacer ses données locales', async () => {
+  const source = memoryStorage();
+  const sourceService = createVaultV2Service({ storage: source, cryptoImpl: webcrypto, argon2id: testKdf });
+  await sourceService.create(sample, phrase);
+  const target = memoryStorage({
+    [PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY]: source.getItem(PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY),
+    [PASSKEEP_V2_STORAGE_KEYS.CLOUD_KEY]: source.getItem(PASSKEEP_V2_STORAGE_KEYS.CLOUD_KEY),
+    [PASSKEEP_V2_STORAGE_KEYS.VERSION_KEY]: '2'
+  });
+  const targetService = createVaultV2Service({ storage: target, cryptoImpl: webcrypto, argon2id: testKdf });
+  assert.deepEqual((await targetService.unlock(phrase)).records, sample);
+  const newRecoveryCode = await sourceService.rotateRecoveryKey();
+  const remoteSnapshot = sourceService.getCloudSnapshot();
+  assert.equal(await targetService.adoptCloudRecoveryEnvelope(remoteSnapshot, newRecoveryCode), true);
+  assert.deepEqual(await targetService.openCloudSnapshot(remoteSnapshot), sample);
+  assert.deepEqual((await targetService.unlock(phrase)).records, sample);
+  const nextCode = await targetService.rotateRecoveryKey();
+  targetService.lock();
+  await assert.rejects(() => targetService.recover(newRecoveryCode));
+  assert.deepEqual((await targetService.recover(nextCode)).records, sample);
+});
+
 test('une écriture locale partielle est annulée sans perdre le coffre précédent', async () => {
   const storage = memoryStorage();
   const service = createVaultV2Service({ storage, cryptoImpl: webcrypto, argon2id: testKdf });
