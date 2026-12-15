@@ -40,6 +40,7 @@
 - Sur un appareil déjà associé au même coffre, Passkeep déchiffre les copies avec la DEK locale et applique les mises à jour.
 - En cas de modifications concurrentes, Passkeep compare la dernière base connue, le coffre local et le Cloud. Les modifications indépendantes sont fusionnées; les conflits sur un même champ et les cas suppression/modification demandent un choix explicite.
 - Sur un nouvel appareil, fournissez la clé de secours Cloud et choisissez un secret maître local. Une sauvegarde chiffrée du coffre local est conservée avant remplacement.
+- Si la clé de secours est renouvelée sur un autre appareil, Passkeep demande la nouvelle clé lors de la synchronisation. L'ancienne biométrie locale est invalidée; réactivez-la après avoir conservé la nouvelle clé.
 - Une ancienne copie Cloud v1 n'est jamais importée ou écrasée automatiquement par un coffre v2. Supprimez-la explicitement depuis les contrôles Cloud après avoir vérifié que la migration locale est terminée.
 - Le mode local n'envoie aucune donnée. Le mode Cloud déclenche la synchronisation après contrôle de licence, droits Cloud et connexion Internet.
 - Les modifications hors ligne restent locales et seront reprises au retour du réseau.
