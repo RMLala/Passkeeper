@@ -246,6 +246,14 @@ function mergeVaultRecords(base,local,remote){
 async function mergeCloudSnapshots(baseSnapshot,remoteSnapshot){
   if(baseSnapshot?.schema===2&&remoteSnapshot?.schema===2&&baseSnapshot.appId==='passkeep'&&remoteSnapshot.appId==='passkeep'){
     if(!v2Session||!Array.isArray(vault))throw Error('Déverrouillez le coffre v2 avant la fusion.');
+    const localSnapshot=v2Service.getCloudSnapshot();
+    if(JSON.stringify(localSnapshot?.recoveryEnvelope)!==JSON.stringify(remoteSnapshot?.recoveryEnvelope)){
+      const recoveryCode=prompt('La clé de secours du coffre Cloud a été renouvelée sur un autre appareil. Saisissez la nouvelle clé pour synchroniser les appareils.');
+      if(!recoveryCode)throw Error('Fusion annulée : la nouvelle clé de secours n’a pas été confirmée.');
+      await v2Service.adoptCloudRecoveryEnvelope(remoteSnapshot,recoveryCode);
+      await clearBiometricKey();
+      toast('Clé de secours Cloud mise à jour. Réactivez la biométrie sur cet appareil si nécessaire.');
+    }
     const baseVault=await v2Service.openCloudSnapshot(baseSnapshot);
     const remoteVault=await v2Service.openCloudSnapshot(remoteSnapshot);
     const previous=vault;
@@ -283,6 +291,14 @@ async function applyCloudSnapshot(snapshot){
     let nextVault=null;
     try{nextVault=await v2Service.openCloudSnapshot(snapshot)}catch{}
     if(Array.isArray(nextVault)){
+      const localSnapshot=v2Service.getCloudSnapshot();
+      if(JSON.stringify(localSnapshot?.recoveryEnvelope)!==JSON.stringify(snapshot.recoveryEnvelope)){
+        const recoveryCode=prompt('La clé de secours du coffre Cloud a été renouvelée sur un autre appareil. Saisissez la nouvelle clé pour synchroniser les appareils.');
+        if(!recoveryCode)throw Error('Synchronisation annulée : la nouvelle clé de secours n’a pas été confirmée. Le coffre local reste intact.');
+        await v2Service.adoptCloudRecoveryEnvelope(snapshot,recoveryCode);
+        await clearBiometricKey();
+        toast('Clé de secours Cloud mise à jour. Réactivez la biométrie sur cet appareil si nécessaire.');
+      }
       vault=nextVault;
       try{await persist()}catch(error){vault=previousVault;throw error}
       render();
@@ -293,6 +309,7 @@ async function applyCloudSnapshot(snapshot){
     const newMaster=prompt('Définissez le secret maître de ce coffre sur cet appareil (14 caractères minimum).');
     if(!newMaster||newMaster.length<14)throw Error('Secret maître absent ou trop court. Le coffre local est conservé.');
     const opened=await v2Service.restoreFromCloud(snapshot,recoveryCode,newMaster);
+    await clearBiometricKey();
     vault=opened.records;key={passkeepV2Session:true};v2Session=true;
     render();
     return;
