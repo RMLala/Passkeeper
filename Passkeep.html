@@ -313,6 +313,8 @@ async function applyCloudSnapshot(snapshot){
     if(!recoveryCode)throw Error('Restauration annulée. Le coffre local et sa copie de sécurité sont conservés.');
     const newMaster=prompt('Définissez le secret maître de ce coffre sur cet appareil (14 caractères minimum).');
     if(!newMaster||newMaster.length<14)throw Error('Secret maître absent ou trop court. Le coffre local est conservé.');
+    const confirmMaster=prompt('Confirmez le nouveau secret maître.');
+    if(confirmMaster!==newMaster)throw Error('Les deux secrets maîtres ne correspondent pas. Le coffre local est conservé.');
     const opened=await v2Service.restoreFromCloud(snapshot,recoveryCode,newMaster);
     await clearBiometricKey();
     vault=opened.records;key={passkeepV2Session:true};v2Session=true;
