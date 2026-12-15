@@ -168,7 +168,6 @@ export function createVaultV2Service({
     const envelope = state?.recoveryEnvelope || cloud?.recoveryEnvelope;
     const vault = state?.vault || cloud?.vault;
     if (!envelope || !vault) throw new Error('Aucune enveloppe de secours v2 disponible.');
-    if (typeof newMasterPassword !== 'string' || newMasterPassword.length < 14 || newMasterPassword.length > 1024) throw new Error('Un secret maître de 14 caractères minimum est requis pour restaurer le Cloud.');
     const recoveryKey = await importRecoveryKey(recoveryCode, cryptoImpl);
     const dek = await unwrapDek(envelope, recoveryKey, cryptoImpl);
     const records = await decryptVault(vault, dek, cryptoImpl);
@@ -227,6 +226,7 @@ export function createVaultV2Service({
 
   async function restoreFromCloud(snapshot, recoveryCode, newMasterPassword = active?.masterPassword) {
     validateCloudSnapshotV2(snapshot);
+    if (typeof newMasterPassword !== 'string' || newMasterPassword.length < 14 || newMasterPassword.length > 1024) throw new Error('Un secret maître de 14 caractères minimum est requis pour restaurer le Cloud.');
     const recoveryKey = await importRecoveryKey(recoveryCode, cryptoImpl);
     const raw = await unwrapDekRaw(snapshot.recoveryEnvelope, recoveryKey, cryptoImpl);
     const salt = cryptoImpl.getRandomValues(new Uint8Array(16));
