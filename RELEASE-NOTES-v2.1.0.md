@@ -5,6 +5,7 @@
 - Déchiffrement des snapshots distants avec la DEK active sur les appareils déjà associés au même coffre.
 - Fusion trois voies (base, local, Cloud) des modifications indépendantes; choix explicite pour les conflits de champ et les cas suppression/modification.
 - Restauration d'un coffre Cloud distinct avec la clé de secours et un secret maître local.
+- Propagation contrôlée de la rotation de la clé de secours entre appareils; invalidation de l'ancienne biométrie locale si la clé partagée change.
 - Sauvegarde chiffrée préalable avant restauration distante ou fusion.
 - Les snapshots Cloud v1 ne sont ni restaurés ni écrasés automatiquement par un coffre v2.
 
