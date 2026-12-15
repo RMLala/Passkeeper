@@ -85,12 +85,14 @@ jobs:
           node scripts/configure-android.mjs
       - name: Gradle Debug build
         working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
         run: |
           set -euo pipefail
           TASK="assemble${{ matrix.api == 'api23' && 'Api23' || 'Api29' }}Debug"
           for attempt in 1 2 3 4; do
             echo "Gradle build attempt ${attempt}/4"
-            if ./gradlew --no-daemon --stacktrace "$TASK"; then
+            if ./gradlew --no-daemon --stacktrace "$TASK" -PversionCode="$VERSION_CODE"; then
               exit 0
             fi
             if [ "$attempt" -lt 4 ]; then
@@ -256,15 +258,10 @@ jobs:
           path: /tmp/Passkeeper-v2.1.0-Complete-Release-Package.zip
           if-no-files-found: error
           retention-days: 14
-      - name: Upload Debug bundle
-        uses: actions/upload-artifact@v4
-        with:
-          if-no-files-found: error
-          retention-days: 14
       - name: Upload signed Release bundle
         uses: actions/upload-artifact@v4
         with:
-          name: Passkeeper-v2.1.0-Android-Release-Signed-API23-API29
+          name: Passkeeper-v2.1.0-Android-Release-Signed-API29
           path: /tmp/Passkeeper-v2.1.0-Android-Release-Signed-API23-API29.zip
           if-no-files-found: error
           retention-days: 14
