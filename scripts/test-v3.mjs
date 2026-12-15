@@ -50,6 +50,7 @@ assert.ok(html.includes('14 caractères minimum'), 'Master secret must enforce a
 assert.ok(html.includes('v2Service.migrateUnlockedV1'), 'Legacy vault migration must be wired to the v2 runtime');
 assert.ok(html.includes('v2Service.restoreFromCloud'), 'Encrypted v2 backup restore must use the recovery key');
 assert.ok(html.includes('v2Service.openCloudSnapshot'), 'V2 Cloud sync must decrypt snapshots using the active DEK');
+assert.ok(html.includes('v2Service.adoptCloudRecoveryEnvelope'), 'Recovery-key rotations must be propagated and verified across devices');
 assert.ok(html.includes('v2Service.restoreFromCloud(snapshot,recoveryCode,newMaster)'), 'New-device Cloud restore must use the recovery key and a local master secret');
 assert.ok(html.includes('passkeep_cloud_sync_meta_v1'), 'Standalone Cloud conflict metadata must persist without plaintext bearer tokens');
 assert.ok(html.includes("if(settings.storageMode!=='cloud')"), 'Cloud sync must remain opt-in through the storage mode selector');
