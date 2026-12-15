@@ -1,29 +1,41 @@
-# Passkeep 2.0.0
+# Passkeep 2.1.0
 
-Gestionnaire de mots de passe local chiffré, livré en HTML standalone et APK Android.
+Gestionnaire de mots de passe chiffré, disponible en HTML standalone et en application Android.
 
-## Sécurité v2
-- Secret maître d'au moins 14 caractères; le PIN court n'est plus utilisé comme secret racine pour les nouveaux coffres.
-- Argon2id v1.3 (64 MiB, 3 passes, parallélisme 1) pour dériver la clé de protection.
-- DEK aléatoire AES-256-GCM, enveloppes maître et secours séparées.
-- Récupération par clé de secours, rotation du secret maître et rotation de la clé de secours.
-- Migration v1 avec téléchargement préalable d'une sauvegarde chiffrée; les données v1 ne sont pas supprimées automatiquement.
-- Export local chiffré .passkeep; import/restore sur un nouvel appareil avec la clé de secours.
-- Android biométrique avec clé de secours stockée dans le stockage sécurisé natif.
+## Sécurité du coffre V2
+- Secret maître robuste de 14 caractères minimum.
+- Argon2id v1.3 (64 MiB, 3 passes, parallélisme 1).
+- DEK aléatoire de 256 bits et chiffrement AES-256-GCM.
+- Enveloppes maître et secours séparées; l'enveloppe maître et le sel KDF restent locaux.
+- Clé de secours utilisable pour récupérer un coffre sur un nouvel appareil.
+- Migration v1 avec sauvegarde chiffrée préalable; les données v1 ne sont pas supprimées automatiquement.
+- Sauvegarde locale .passkeep chiffrée; restauration avec le secret maître associé au fichier.
+- Biométrie Android via stockage sécurisé natif; elle reste liée à l'appareil.
 
-## Fonctions conservées
-- Gestion des fiches, favoris, catégories, recherche, filtres, générateur, statistiques détaillées.
-- Import Excel/CSV/TSV avec validation, rapport et déduplication.
-- Sauvegarde Android via sélecteur système Download/Backup, copie presse-papiers temporisée.
-- Licence AppForge V3, mode lecture seule à expiration, thèmes et guide utilisateur.
+## Fonctionnalités
+- Gestion des accès, favoris, catégories personnalisées, recherche, filtres, générateur et statistiques.
+- Import Excel/CSV/TSV avec validation et rapport.
+- Export/import chiffré .passkeep.
+- Sauvegarde Android via sélecteur système et partage vers Google Drive si son fournisseur est disponible; aucune intégration OAuth Google.
+- Licence AppForge V3, contrôle des droits Cloud et mode local.
 
-## Limitation Cloud v2 à lever avant synchronisation
-Le Worker central doit être mis à jour et déployé pour accepter le schéma v2. La branche de l'application prépare le snapshot v2, mais la synchronisation Cloud v2 reste volontairement désactivée tant que cette étape serveur n'est pas validée. Ne pas utiliser le snapshot v1 avec un coffre v2.
+## AppForge Cloud V2
+- Le client Passkeep utilise le snapshot strict schema 2, appId passkeep.
+- Le snapshot envoyé contient uniquement le coffre chiffré AES-256-GCM et l'enveloppe de secours chiffrée. Il exclut le secret maître, le sel KDF local, l'enveloppe maître, la clé de secours en clair et la DEK.
+- Les appareils d'un même coffre peuvent déchiffrer les snapshots avec la même DEK. La fusion trois voies compare la base, le coffre local et la copie distante, puis résout explicitement les conflits de champs.
+- Un nouvel appareil peut restaurer le coffre avec la clé de secours et définir son secret maître local.
+- Une copie distante v1 n'est jamais restaurée ou écrasée automatiquement par le client v2. Elle doit être supprimée explicitement après vérification.
+- La synchronisation nécessite une licence/essai actif, des droits Cloud et un Worker déployé qui accepte le schéma v2. Le code Worker du dépôt AppForge contient la validation stricte v2; le déploiement de production et les essais réels sur deux appareils restent des validations séparées.
+
+## Versionnage et Android
+La version applicative est centralisée dans package.json; le script Android reprend automatiquement cette version comme versionName. Le versionCode est fourni par le numéro d'exécution GitHub Actions.
+- CI : tests automatisés et génération HTML standalone.
+- Android : Debug API23/API29 pour contrôle de compatibilité; Release signé API29 pour livraison.
+- La signature APK est vérifiée avec apksigner dans la CI.
 
 ## Documentation
-- [Standard commun AppForge V3 D1 R2](docs/APPFORGE-V3-D1-R2-COMMON-STANDARD.md)
-- [Annexe droits de licence](docs/APPFORGE-V3-R2-COMMON-LICENSE-RULES.md)
-- [Guide utilisateur](GUIDE_UTILISATEUR.md)
-
-## CI / Android
-La validation GitHub Actions doit réussir pour les tests, HTML standalone, APK Debug et APK Release signés API23/API29 avant toute distribution.
+- Guide utilisateur
+- Plan de migration
+- Architecture de sécurité
+- Standard AppForge V3 D1/R2
+- Droits de licence AppForge
