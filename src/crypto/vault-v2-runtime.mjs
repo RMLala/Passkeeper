@@ -168,6 +168,7 @@ export function createVaultV2Service({
     const envelope = state?.recoveryEnvelope || cloud?.recoveryEnvelope;
     const vault = state?.vault || cloud?.vault;
     if (!envelope || !vault) throw new Error('Aucune enveloppe de secours v2 disponible.');
+    if (typeof newMasterPassword !== 'string' || newMasterPassword.length < 14 || newMasterPassword.length > 1024) throw new Error('Un secret maître de 14 caractères minimum est requis pour restaurer le Cloud.');
     const recoveryKey = await importRecoveryKey(recoveryCode, cryptoImpl);
     const dek = await unwrapDek(envelope, recoveryKey, cryptoImpl);
     const records = await decryptVault(vault, dek, cryptoImpl);
@@ -216,7 +217,15 @@ export function createVaultV2Service({
     } finally { raw.fill(0); recoveryRaw.fill(0); }
   }
 
-  async function restoreFromCloud(snapshot, recoveryCode, newMasterPassword) {
+  async function openCloudSnapshot(snapshot) {
+    validateCloudSnapshotV2(snapshot);
+    if (!active?.dek) throw new Error('Coffre verrouillé. Déverrouillez Passkeep avant de lire une copie Cloud.');
+    const records = await decryptVault(snapshot.vault, active.dek, cryptoImpl);
+    if (!Array.isArray(records) || records.length > 100000) throw new Error('Le contenu du snapshot Cloud est invalide.');
+    return records;
+  }
+
+  async function restoreFromCloud(snapshot, recoveryCode, newMasterPassword = active?.masterPassword) {
     validateCloudSnapshotV2(snapshot);
     const recoveryKey = await importRecoveryKey(recoveryCode, cryptoImpl);
     const raw = await unwrapDekRaw(snapshot.recoveryEnvelope, recoveryKey, cryptoImpl);
@@ -276,7 +285,7 @@ export function createVaultV2Service({
   function getCloudSnapshot() { return parseStored(store, CLOUD_KEY); }
   function hasV2Vault() { return !!store.getItem(LOCAL_KEY); }
 
-  return Object.freeze({ create, migrateUnlockedV1, unlock, recover, restoreFromCloud, exportEncryptedBackup, inspectEncryptedBackup, restoreEncryptedBackup, changeMasterPassword, rotateRecoveryKey, lock, saveRecords, getCloudSnapshot, hasV2Vault });
+  return Object.freeze({ create, migrateUnlockedV1, unlock, recover, openCloudSnapshot, restoreFromCloud, exportEncryptedBackup, inspectEncryptedBackup, restoreEncryptedBackup, changeMasterPassword, rotateRecoveryKey, lock, saveRecords, getCloudSnapshot, hasV2Vault });
 }
 
 export const PASSKEEP_V2_STORAGE_KEYS = Object.freeze({ LOCAL_KEY, CLOUD_KEY, PENDING_KEY, VERSION_KEY });
