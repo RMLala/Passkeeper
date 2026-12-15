@@ -168,7 +168,7 @@ assert.ok(nativeEntry.includes('Filesystem.writeFile') && nativeEntry.includes('
 
 assert.ok(!html.includes('Passkeep v1.0.2'), 'No stale footer version should remain');
 assert.ok(!html.includes('Passkeep · version 1.0.2'), 'About version must be updated');
-assert.ok(html.includes("version:'2.1.0'") || html.includes('version:"2.0.0"'), 'Diagnostic version must match app release');
+assert.ok(html.includes("version:'2.1.0'") || html.includes('version:"2.1.0"'), 'Diagnostic version must match app release');
 const prepareWeb = await readFile(new URL('../scripts/prepare-web.mjs', import.meta.url), 'utf8');
 assert.match(prepareWeb, /v2Build\s*=\s*await build/, 'V2 runtime must be bundled for standalone and web clients');
 assert.match(prepareWeb, /safeV2Bundle/, 'V2 bundle must be embedded before the app script');
