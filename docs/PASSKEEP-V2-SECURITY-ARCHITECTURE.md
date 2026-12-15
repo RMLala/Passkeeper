@@ -19,8 +19,8 @@ Limites : un appareil compromis alors que le coffre est déverrouillé peut lire
 ## Hiérarchie de clés v2
 - DEK : 32 octets aléatoires CSPRNG ; chiffre le coffre avec AES-256-GCM.
 - Clé d'enveloppe maître : Argon2id à partir d'une phrase secrète et d'un sel local ; enveloppe la DEK localement uniquement.
-- Clé de secours : 32 octets aléatoires ; enveloppe la même DEK séparément, conservée hors ligne. Ni la clé ni son enveloppe ne sont envoyées au Worker.
-- Clé de déverrouillage appareil : clé non exportable Android Keystore, protégée par biométrie/PIN système ; elle protège une enveloppe propre à l'installation.
+- Clé de secours : 32 octets aléatoires ; enveloppe la même DEK séparément. La clé reste hors ligne; seule l'enveloppe de secours chiffrée AES-GCM est transmise au Worker.
+- Déverrouillage biométrique Android : la clé de secours est conservée via le stockage sécurisé natif et utilisée après authentification biométrique ou système. Le niveau de protection matériel dépend de l'implémentation Android et de l'appareil.
 
 Le PIN applicatif ne doit jamais être le secret principal ni déverrouiller un coffre sur un nouvel appareil.
 
@@ -35,7 +35,7 @@ Le snapshot contient le schéma, l'identifiant de l'application, l'algorithme/ve
 Un snapshot chiffré sous une DEK aléatoire, accompagné seulement d'une enveloppe chiffrée sous une clé de secours aléatoire de 256 bits, ne permet pas de tester hors ligne des mots de passe maîtres. L'enveloppe maître dépendante du mot de passe et le sel KDF restent strictement locaux.
 
 ## Export
-Le format .passkeep doit utiliser un mot de passe d'export distinct, Argon2id et AES-256-GCM. Les exports CSV/XLSX en clair sont désactivés par défaut ou soumis à réauthentification et avertissement explicite.
+Le format .passkeep contient l'état local v2 chiffré, l'enveloppe maître locale et l'enveloppe de secours chiffrée. La restauration locale utilise le secret maître associé à ce fichier; la restauration Cloud sur un nouvel appareil utilise la clé de secours puis un nouveau secret maître local. Les exports CSV/XLSX en clair restent désactivés dans l'interface.
 
 ## Migration
 La migration v1→v2 doit ouvrir l'ancien coffre avec PBKDF2, générer DEK et clé de secours, rechiffrer les fiches, créer les enveloppes locales, vérifier le déchiffrement par phrase maître et clé de secours, produire le snapshot v2, vérifier sa restauration, puis seulement marquer v2 actif. Conserver un backup v1 chiffré jusqu'à validation explicite. Ne jamais écraser la seule copie v1.
@@ -43,7 +43,7 @@ La migration v1→v2 doit ouvrir l'ancien coffre avec PBKDF2, générer DEK et c
 ## Contrôles additionnels appliqués sur la branche de travail
 - Le délai de déverrouillage augmente exponentiellement après des échecs (1 s, 2 s, 4 s… plafonné à 5 min) et est réinitialisé après succès.
 - Cette temporisation est stockée dans localStorage : elle ralentit les tentatives via l'interface, mais un attaquant contrôlant les fichiers du navigateur peut la supprimer. Elle ne protège PAS le PIN v1 contre une attaque hors ligne.
-- L'export Excel/CSV en clair est suspendu dans l'interface. La sauvegarde .gdm existante reste chiffrée selon le schéma v1 ; elle ne constitue pas le nouvel export portable .passkeep protégé par un mot de passe indépendant.
+- L'export Excel/CSV en clair est suspendu dans l'interface. Les sauvegardes .gdm historiques restent associées au schéma v1; le format .passkeep actuel contient l'état chiffré v2 et se restaure avec le secret maître associé.
 - Le délai d'effacement du presse-papiers est réglable (0, 15, 30, 60 ou 120 secondes). Android compare le contenu actuel au texte copié avant de l'effacer. Dans le navigateur, l'effacement ne se fait que si readText() est autorisé et que le contenu correspond encore ; sinon l'utilisateur reçoit une consigne manuelle.
 - Les secrets déjà copiés peuvent rester visibles dans l'historique du clavier Android ou dans des services de presse-papiers tiers. Le comportement dépend aussi de la version d'Android.
 
