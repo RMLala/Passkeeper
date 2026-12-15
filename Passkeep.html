@@ -153,11 +153,43 @@ let cloudUiStatus='Aucun jeton Cloud valide obtenu.',cloudUiError=false,cloudSta
 const cloudInstallKey='appforge-install-v1:'+LICENSE_PRODUCT,cloudEntitlementKey='appforge-cloud-entitlement-v1:'+LICENSE_PRODUCT,cloudMemory=new Map();
 function cloudStatus(text,error=false){cloudUiStatus=text;cloudUiError=error;const a=$('afCloudStatus'),b=$('cloudSyncStatus');if(a){a.textContent=text;a.style.color=error?'#ff7784':''}if(b){b.textContent=text;b.style.color=error?'#ffd1d5':''}const about=$('aboutCloudStatus');if(about)about.textContent=text+(settings.lastCloudSync?' · dernière sync '+new Date(settings.lastCloudSync).toLocaleString('fr-FR'):'')}
 function cloudLastSyncRender(){const node=$('cloudLastSync');if(node)node.textContent=settings.lastCloudSync?new Date(settings.lastCloudSync).toLocaleString('fr-FR'):'Aucune synchronisation enregistrée'}
-function cloudNativeStore(){const sec=nativeReady()?nativeSecureStorage():null;return {
- get:async k=>{if(k===cloudInstallKey)return deviceId();if(sec){try{return (await sec.get('passkeep:'+k,false))??cloudMemory.get(k)??null}catch{return cloudMemory.get(k)??null}}return cloudMemory.get(k)??null},
- set:async(k,v)=>{if(k===cloudInstallKey){localStorage.setItem('passkeep_installation_id',String(v));return}if(sec){await sec.set('passkeep:'+k,String(v),false,false);return}cloudMemory.set(k,String(v))},
- remove:async k=>{if(k===cloudInstallKey){localStorage.removeItem('passkeep_installation_id');return}if(sec){try{await sec.remove('passkeep:'+k)}catch{}}cloudMemory.delete(k)}
-}}
+function cloudNativeStore(){
+ const metaKey='passkeep_cloud_sync_meta_v1:'+LICENSE_PRODUCT;
+ const secure=()=>nativeReady()?nativeSecureStorage():null;
+ return {
+  get:async k=>{
+   if(k===cloudInstallKey)return deviceId();
+   const sec=secure();
+   if(sec){try{return (await sec.get('passkeep:'+k,false))??null}catch{return null}}
+   if(k===cloudEntitlementKey){
+    let metadata={},secrets={};
+    try{metadata=JSON.parse(localStorage.getItem(metaKey)||'{}')}catch{}
+    try{secrets=JSON.parse(cloudMemory.get(k)||'{}')}catch{}
+    return JSON.stringify({...metadata,...secrets});
+   }
+   return cloudMemory.get(k)??null;
+  },
+  set:async(k,v)=>{
+   if(k===cloudInstallKey){localStorage.setItem('passkeep_installation_id',String(v));return}
+   const sec=secure();
+   if(sec){await sec.set('passkeep:'+k,String(v),false,false);return}
+   if(k===cloudEntitlementKey){
+    const record=JSON.parse(String(v));
+    const {licenseToken='',cloudToken='',...metadata}=record;
+    cloudMemory.set(k,JSON.stringify({licenseToken,cloudToken}));
+    localStorage.setItem(metaKey,JSON.stringify(metadata));
+    return;
+   }
+   cloudMemory.set(k,String(v));
+  },
+  remove:async k=>{
+   if(k===cloudInstallKey){localStorage.removeItem('passkeep_installation_id');return}
+   const sec=secure();
+   if(sec){try{await sec.remove('passkeep:'+k)}catch{}}
+   if(k===cloudEntitlementKey)localStorage.removeItem(metaKey);
+   cloudMemory.delete(k);
+  }
+ }}
 const cloudStore=cloudNativeStore();
 async function cloudRecordSeed(response=null){const raw=await cloudStore.get(cloudEntitlementKey);let record={version:1,revisions:{},fingerprints:{}};try{if(raw)record={...record,...JSON.parse(raw)}}catch{}const proof=response?.token||settings.licenseProof?.token;if(proof)record.licenseToken=proof;if(response?.cloudAccess){settings.cloudEntitlement={enabled:response.cloudAccess.enabled===true,expiresAt:response.cloudAccess.expiresAt||null,checkedAt:new Date().toISOString(),maxBytes:Number(response.cloudAccess.maxBytes||0),requestsDay:Number(response.cloudAccess.requestsDay||0)};localStorage.setItem(PREFS,JSON.stringify(settings));if(response.cloudAccess.enabled===true&&response.cloudAccess.token){record.cloudToken=response.cloudAccess.token;record.cloudExpiresAt=response.cloudAccess.expiresAt||null}else{record.cloudToken='';record.cloudExpiresAt=null}}if(!record.licenseToken)return false;await cloudStore.set(cloudEntitlementKey,JSON.stringify(record));updateCloudRights();return true}
 function encryptedSnapshot(){return {salt:localStorage.getItem(SALT),store:localStorage.getItem(STORE),recovery:localStorage.getItem(RECOVERY),wrap:localStorage.getItem(WRAP),authScheme:localStorage.getItem(AUTH)||'legacy-master'}}
@@ -247,25 +279,26 @@ async function applyCloudSnapshot(snapshot){
     const safety=v2Service.exportEncryptedBackup();
     const safetyKey='passkeep_pre_cloud_restore_'+Date.now();
     localStorage.setItem(safetyKey,JSON.stringify(safety));
-    let nextVault;
     const previousVault=vault;
-    try{
-      nextVault=await v2Service.openCloudSnapshot(snapshot);
+    const safety=v2Service.exportEncryptedBackup();
+    const safetyKey='passkeep_pre_cloud_restore_'+Date.now();
+    localStorage.setItem(safetyKey,JSON.stringify(safety));
+    let nextVault=null;
+    try{nextVault=await v2Service.openCloudSnapshot(snapshot)}catch{}
+    if(Array.isArray(nextVault)){
       vault=nextVault;
-      await persist();
-      render();
-      return;
-    }catch(error){
-      if(Array.isArray(nextVault)){vault=previousVault;throw error;}
-      const recoveryCode=prompt('Cette copie Cloud ne correspond pas à la clé de chiffrement actuellement ouverte. Saisissez la clé de secours du coffre Cloud pour restaurer cette copie.');
-      if(!recoveryCode)throw Error('Restauration annulée. Le coffre local et sa copie de sécurité sont conservés.');
-      const newMaster=prompt('Définissez le secret maître de ce coffre sur cet appareil (14 caractères minimum).');
-      if(!newMaster||newMaster.length<14)throw Error('Secret maître absent ou trop court. Le coffre local est conservé.');
-      const opened=await v2Service.restoreFromCloud(snapshot,recoveryCode,newMaster);
-      vault=opened.records;key={passkeepV2Session:true};v2Session=true;
+      try{await persist()}catch(error){vault=previousVault;throw error}
       render();
       return;
     }
+    const recoveryCode=prompt('Cette copie Cloud ne correspond pas à la clé de chiffrement actuellement ouverte. Saisissez la clé de secours du coffre Cloud pour restaurer cette copie.');
+    if(!recoveryCode)throw Error('Restauration annulée. Le coffre local et sa copie de sécurité sont conservés.');
+    const newMaster=prompt('Définissez le secret maître de ce coffre sur cet appareil (14 caractères minimum).');
+    if(!newMaster||newMaster.length<14)throw Error('Secret maître absent ou trop court. Le coffre local est conservé.');
+    const opened=await v2Service.restoreFromCloud(snapshot,recoveryCode,newMaster);
+    vault=opened.records;key={passkeepV2Session:true};v2Session=true;
+    render();
+    return;
   }
   if(snapshot?.schema!==1||snapshot.appId!=='passkeep-v1'||!snapshot.vault)throw Error('La copie Cloud ne correspond pas à un format Passkeep reconnu. Le coffre local est conservé.');
   const state=snapshot.vault;
