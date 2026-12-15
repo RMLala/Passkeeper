@@ -25,7 +25,7 @@ Gestionnaire de mots de passe chiffré, disponible en HTML standalone et en appl
 - Les appareils d'un même coffre peuvent déchiffrer les snapshots avec la même DEK. La fusion trois voies compare la base, le coffre local et la copie distante, puis résout explicitement les conflits de champs.
 - Un nouvel appareil peut restaurer le coffre avec la clé de secours et définir son secret maître local.
 - Une copie distante v1 n'est jamais restaurée ou écrasée automatiquement par le client v2. Elle doit être supprimée explicitement après vérification.
-- La synchronisation nécessite une licence/essai actif, des droits Cloud et un Worker déployé qui accepte le schéma v2. Le code Worker du dépôt AppForge contient la validation stricte v2; le déploiement de production et les essais réels sur deux appareils restent des validations séparées.
+- La synchronisation nécessite une licence/essai actif, des droits Cloud et un Worker déployé qui accepte le schéma v2. Le client s'aligne sur le contrat de snapshot V2 strict du Worker AppForge. La validation de bout en bout de la synchronisation sur deux appareils reste un essai distinct de la CI.
 
 ## Versionnage et Android
 La version applicative est centralisée dans package.json; le script Android reprend automatiquement cette version comme versionName. Le versionCode est fourni par le numéro d'exécution GitHub Actions.
