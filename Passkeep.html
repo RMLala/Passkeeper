@@ -298,7 +298,6 @@ async function applyCloudSnapshot(snapshot){
   if(v2Exists()&&(snapshot?.schema!==2||snapshot?.appId!=='passkeep'))throw Error('Une ancienne copie Cloud v1 ne peut pas remplacer un coffre v2. Supprimez-la explicitement ou restaurez-la dans une version v1.');
   if(snapshot?.schema===2&&snapshot.appId==='passkeep'){
     if(!v2Session||!v2Service)throw Error('Déverrouillez le coffre v2 avant la restauration Cloud.');
-    const previousVault=vault;
     const safety=v2Service.exportEncryptedBackup();
     const safetyKey='passkeep_pre_cloud_restore_'+Date.now();
     localStorage.setItem(safetyKey,JSON.stringify(safety));
