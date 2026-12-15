@@ -53,6 +53,7 @@ assert.ok(html.includes('v2Service.openCloudSnapshot'), 'V2 Cloud sync must decr
 assert.ok(html.includes('v2Service.adoptCloudRecoveryEnvelope'), 'Recovery-key rotations must be propagated and verified across devices');
 assert.ok(html.includes('v2Service.restoreFromCloud(snapshot,recoveryCode,newMaster)'), 'New-device Cloud restore must use the recovery key and a local master secret');
 assert.ok(html.includes('passkeep_cloud_sync_meta_v1'), 'Standalone Cloud conflict metadata must persist without plaintext bearer tokens');
+assert.ok(html.includes('downloadV2SafetyBackup'), 'Cloud restore and merge must offer an accessible encrypted safety backup before replacing data');
 assert.ok(html.includes("if(settings.storageMode!=='cloud')"), 'Cloud sync must remain opt-in through the storage mode selector');
 assert.ok(html.includes('snapshot?.schema===2&&snapshot.appId===\'passkeep\''), 'Passkeep Cloud must use the strict V2 snapshot schema');
 assert.ok(html.includes('passkeep_recovery_key_v2'), 'Android biometric unlock must use protected v2 recovery material');
