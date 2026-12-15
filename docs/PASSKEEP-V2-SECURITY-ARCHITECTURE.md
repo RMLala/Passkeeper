@@ -56,5 +56,5 @@ La migration v1→v2 doit ouvrir l'ancien coffre avec PBKDF2, générer DEK et c
 - Le chargement Excel est différé dans l'APK et la bibliothèque est intégrée/vendored dans le HTML standalone; le chargement CDN runtime a été supprimé.
 - Migration locale v1→v2, intégration du moteur v2 à l'interface, export .passkeep, sauvegarde Android et raccordement du client Cloud au snapshot v2 : intégrés sur la branche v2.1.0.
 - Le client V2 déchiffre les snapshots distants avec la DEK locale, effectue une fusion trois voies et permet une restauration sur nouvel appareil avec la clé de secours.
-- Le Worker du dépôt AppForge contient la validation stricte du snapshot v2; son déploiement de production doit être vérifié séparément. Les essais réels sur deux appareils, biométrie physique et cycle Drive restent à effectuer.
+- Le client Passkeep est aligné sur le contrat strict du snapshot v2 du Worker AppForge. Les essais réels sur deux appareils, biométrie physique et cycle Drive restent à effectuer.
 - Le coffre v1.2.1 reste vulnérable à l'attaque hors ligne sur le secret PIN de faible entropie ; la temporisation ne corrige pas ce défaut cryptographique.
