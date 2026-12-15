@@ -156,30 +156,35 @@ function cloudLastSyncRender(){const node=$('cloudLastSync');if(node)node.textCo
 function cloudNativeStore(){
  const metaKey='passkeep_cloud_sync_meta_v1:'+LICENSE_PRODUCT;
  const secure=()=>nativeReady()?nativeSecureStorage():null;
+ const readMetadata=()=>{try{return JSON.parse(localStorage.getItem(metaKey)||'{}')}catch{return {}}};
+ const readVolatile=key=>{try{return JSON.parse(cloudMemory.get(key)||'{}')}catch{return {}}};
  return {
   get:async k=>{
    if(k===cloudInstallKey)return deviceId();
+   if(k===cloudEntitlementKey){
+    const sec=secure();let secrets={};
+    if(sec){try{const raw=await sec.get('passkeep:'+k,false);if(raw)secrets=JSON.parse(raw)}catch{}}
+    if(!secrets.licenseToken&&!secrets.cloudToken)secrets=readVolatile(k);
+    return JSON.stringify({...readMetadata(),...secrets});
+   }
    const sec=secure();
    if(sec){try{return (await sec.get('passkeep:'+k,false))??null}catch{return null}}
-   if(k===cloudEntitlementKey){
-    let metadata={},secrets={};
-    try{metadata=JSON.parse(localStorage.getItem(metaKey)||'{}')}catch{}
-    try{secrets=JSON.parse(cloudMemory.get(k)||'{}')}catch{}
-    return JSON.stringify({...metadata,...secrets});
-   }
    return cloudMemory.get(k)??null;
   },
   set:async(k,v)=>{
    if(k===cloudInstallKey){localStorage.setItem('passkeep_installation_id',String(v));return}
-   const sec=secure();
-   if(sec){await sec.set('passkeep:'+k,String(v),false,false);return}
    if(k===cloudEntitlementKey){
     const record=JSON.parse(String(v));
     const {licenseToken='',cloudToken='',...metadata}=record;
-    cloudMemory.set(k,JSON.stringify({licenseToken,cloudToken}));
     localStorage.setItem(metaKey,JSON.stringify(metadata));
+    const secretRecord=JSON.stringify({licenseToken,cloudToken});
+    const sec=secure();
+    if(sec){await sec.set('passkeep:'+k,secretRecord,false,false);cloudMemory.delete(k)}
+    else cloudMemory.set(k,secretRecord);
     return;
    }
+   const sec=secure();
+   if(sec){await sec.set('passkeep:'+k,String(v),false,false);return}
    cloudMemory.set(k,String(v));
   },
   remove:async k=>{
