@@ -49,6 +49,25 @@ test('runtime v2 refuse un mauvais secret maître et restaure avec la clé de se
 });
 
 
+test('appliquer un snapshot Cloud V2 conserve exactement son ciphertext et sa révision locale', async () => {
+  const source = memoryStorage();
+  const sourceService = createVaultV2Service({ storage: source, cryptoImpl: webcrypto, argon2id: testKdf });
+  await sourceService.create(sample, phrase);
+  const target = memoryStorage({
+    [PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY]: source.getItem(PASSKEEP_V2_STORAGE_KEYS.LOCAL_KEY),
+    [PASSKEEP_V2_STORAGE_KEYS.CLOUD_KEY]: source.getItem(PASSKEEP_V2_STORAGE_KEYS.CLOUD_KEY),
+    [PASSKEEP_V2_STORAGE_KEYS.VERSION_KEY]: '2'
+  });
+  const targetService = createVaultV2Service({ storage: target, cryptoImpl: webcrypto, argon2id: testKdf });
+  await targetService.unlock(phrase);
+  const updatedRecords = [...sample, { id: 'cloud-new', site: 'Cloud Example', username: 'user2', password: 'secret2' }];
+  await sourceService.saveRecords(updatedRecords);
+  const remoteSnapshot = sourceService.getCloudSnapshot();
+  assert.deepEqual(await targetService.applyCloudSnapshot(remoteSnapshot), updatedRecords);
+  assert.deepEqual(targetService.getCloudSnapshot(), remoteSnapshot, 'remote ciphertext and envelope are preserved byte-for-byte');
+  assert.deepEqual(await targetService.openCloudSnapshot(remoteSnapshot), updatedRecords);
+});
+
 test('rotation du secret maître, rotation de secours et restauration Cloud v2 sur un appareil vierge', async () => {
   const source = memoryStorage();
   const service = createVaultV2Service({ storage: source, cryptoImpl: webcrypto, argon2id: testKdf });
