@@ -313,8 +313,7 @@ async function applyCloudSnapshot(snapshot){
         await clearBiometricKey();
         toast('Clé de secours Cloud mise à jour. Réactivez la biométrie sur cet appareil si nécessaire.');
       }
-      vault=nextVault;
-      try{await persist()}catch(error){vault=previousVault;throw error}
+      vault=await v2Service.applyCloudSnapshot(snapshot);
       render();
       return;
     }
