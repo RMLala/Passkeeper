@@ -24,5 +24,5 @@
 ## Vérifications restantes
 - CI complète sur le commit final.
 - Test de synchronisation réelle sur deux appareils avec une même licence et un même coffre.
-- Vérification du Worker Cloud déployé, des droits de licence et du contrôle de révision en production.
+- Essai réel de synchronisation multi-appareils avec les droits de licence et le contrôle de révision.
 - Essais physiques biométrie Android et restauration via le fournisseur Google Drive.
