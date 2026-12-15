@@ -216,6 +216,18 @@ export function createVaultV2Service({
     } finally { raw.fill(0); recoveryRaw.fill(0); }
   }
 
+  async function applyCloudSnapshot(snapshot) {
+    validateCloudSnapshotV2(snapshot);
+    if (!active?.dek) throw new Error('Coffre verrouillé.');
+    const old = parseStored(store, LOCAL_KEY);
+    if (json(old.recoveryEnvelope) !== json(snapshot.recoveryEnvelope)) throw new Error('La clé de secours Cloud doit être vérifiée et adoptée avant cette restauration.');
+    const records = await decryptVault(snapshot.vault, active.dek, cryptoImpl);
+    if (!Array.isArray(records) || records.length > 100000) throw new Error('Le contenu du snapshot Cloud est invalide.');
+    const next = { ...old, vault: snapshot.vault };
+    writeStateAtomically(store, next, snapshot);
+    return records;
+  }
+
   async function adoptCloudRecoveryEnvelope(snapshot, recoveryCode) {
     validateCloudSnapshotV2(snapshot);
     if (!active?.dek) throw new Error('Coffre verrouillé.');
@@ -305,7 +317,7 @@ export function createVaultV2Service({
   function getCloudSnapshot() { return parseStored(store, CLOUD_KEY); }
   function hasV2Vault() { return !!store.getItem(LOCAL_KEY); }
 
-  return Object.freeze({ create, migrateUnlockedV1, unlock, recover, openCloudSnapshot, adoptCloudRecoveryEnvelope, restoreFromCloud, exportEncryptedBackup, inspectEncryptedBackup, restoreEncryptedBackup, changeMasterPassword, rotateRecoveryKey, lock, saveRecords, getCloudSnapshot, hasV2Vault });
+  return Object.freeze({ create, migrateUnlockedV1, unlock, recover, openCloudSnapshot, applyCloudSnapshot, adoptCloudRecoveryEnvelope, restoreFromCloud, exportEncryptedBackup, inspectEncryptedBackup, restoreEncryptedBackup, changeMasterPassword, rotateRecoveryKey, lock, saveRecords, getCloudSnapshot, hasV2Vault });
 }
 
 export const PASSKEEP_V2_STORAGE_KEYS = Object.freeze({ LOCAL_KEY, CLOUD_KEY, PENDING_KEY, VERSION_KEY });
