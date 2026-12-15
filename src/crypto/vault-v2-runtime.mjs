@@ -216,8 +216,49 @@ export function createVaultV2Service({
     } finally { raw.fill(0); recoveryRaw.fill(0); }
   }
 
-  async function restoreFromCloud(snapshot, recoveryCode, newMasterPassword) {
+  async function applyCloudSnapshot(snapshot) {
     validateCloudSnapshotV2(snapshot);
+    if (!active?.dek) throw new Error('Coffre verrouillé.');
+    const old = parseStored(store, LOCAL_KEY);
+    if (json(old.recoveryEnvelope) !== json(snapshot.recoveryEnvelope)) throw new Error('La clé de secours Cloud doit être vérifiée et adoptée avant cette restauration.');
+    const records = await decryptVault(snapshot.vault, active.dek, cryptoImpl);
+    if (!Array.isArray(records) || records.length > 100000) throw new Error('Le contenu du snapshot Cloud est invalide.');
+    const next = { ...old, vault: snapshot.vault };
+    writeStateAtomically(store, next, snapshot);
+    return records;
+  }
+
+  async function adoptCloudRecoveryEnvelope(snapshot, recoveryCode) {
+    validateCloudSnapshotV2(snapshot);
+    if (!active?.dek) throw new Error('Coffre verrouillé.');
+    const activeRecords = await decryptVault(snapshot.vault, active.dek, cryptoImpl);
+    if (!Array.isArray(activeRecords) || activeRecords.length > 100000) throw new Error('Snapshot Cloud incompatible avec le coffre actif.');
+    const recoveryKey = await importRecoveryKey(recoveryCode, cryptoImpl);
+    const raw = await unwrapDekRaw(snapshot.recoveryEnvelope, recoveryKey, cryptoImpl);
+    try {
+      const candidateDek = await cryptoImpl.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+      const recoveryRecords = await decryptVault(snapshot.vault, candidateDek, cryptoImpl);
+      if (!sameRecords(activeRecords, recoveryRecords)) throw new Error('La clé de secours ne correspond pas à la copie Cloud.');
+      const old = parseStored(store, LOCAL_KEY);
+      const next = { ...old, recoveryEnvelope: snapshot.recoveryEnvelope };
+      const localSnapshot = buildCloudSnapshotV2(old.vault, next.recoveryEnvelope);
+      writeStateAtomically(store, next, localSnapshot);
+      active.recoveryKey = recoveryKey;
+      return true;
+    } finally { raw.fill(0); }
+  }
+
+  async function openCloudSnapshot(snapshot) {
+    validateCloudSnapshotV2(snapshot);
+    if (!active?.dek) throw new Error('Coffre verrouillé. Déverrouillez Passkeep avant de lire une copie Cloud.');
+    const records = await decryptVault(snapshot.vault, active.dek, cryptoImpl);
+    if (!Array.isArray(records) || records.length > 100000) throw new Error('Le contenu du snapshot Cloud est invalide.');
+    return records;
+  }
+
+  async function restoreFromCloud(snapshot, recoveryCode, newMasterPassword = active?.masterPassword) {
+    validateCloudSnapshotV2(snapshot);
+    if (typeof newMasterPassword !== 'string' || newMasterPassword.length < 14 || newMasterPassword.length > 1024) throw new Error('Un secret maître de 14 caractères minimum est requis pour restaurer le Cloud.');
     const recoveryKey = await importRecoveryKey(recoveryCode, cryptoImpl);
     const raw = await unwrapDekRaw(snapshot.recoveryEnvelope, recoveryKey, cryptoImpl);
     const salt = cryptoImpl.getRandomValues(new Uint8Array(16));
@@ -246,11 +287,37 @@ export function createVaultV2Service({
     return snapshot;
   }
 
+  function exportEncryptedBackup() {
+    const state = parseStored(store, LOCAL_KEY);
+    if (!state || state.version !== 2) throw new Error('Aucun coffre v2 local à sauvegarder.');
+    return { kind: 'PasskeepBackupV2', version: 2, createdAt: new Date().toISOString(), state };
+  }
+  async function openEncryptedBackup(backup, masterPassword) {
+    if (!backup || backup.kind !== 'PasskeepBackupV2' || backup.version !== 2 || !backup.state || backup.state.version !== 2) throw new Error('Format de sauvegarde Passkeep v2 non reconnu.');
+    const state = backup.state;
+    if (state.kdf?.name !== 'argon2id' || !state.kdf.salt || !state.masterEnvelope || !state.recoveryEnvelope || !state.vault) throw new Error('Sauvegarde chiffrée v2 incomplète ou invalide.');
+    if (typeof masterPassword !== 'string' || masterPassword.length < 14 || masterPassword.length > 1024) throw new Error('Saisissez le secret maître associé à cette sauvegarde (14 caractères minimum).');
+    const masterKey = await deriveMasterWrappingKey({ password: masterPassword, salt: unb64(state.kdf.salt), params: kdfParamsOf(state.kdf), argon2id, cryptoImpl });
+    const dek = await unwrapDek(state.masterEnvelope, masterKey, cryptoImpl);
+    const records = await decryptVault(state.vault, dek, cryptoImpl);
+    if (!Array.isArray(records) || records.length > 100000) throw new Error('Contenu de sauvegarde invalide.');
+    return { state, masterKey, dek, records };
+  }
+  async function inspectEncryptedBackup(backup, masterPassword) {
+    const opened = await openEncryptedBackup(backup, masterPassword);
+    return opened.records;
+  }
+  async function restoreEncryptedBackup(backup, masterPassword) {
+    const opened = await openEncryptedBackup(backup, masterPassword);
+    writeStateAtomically(store, opened.state, buildCloudSnapshotV2(opened.state.vault, opened.state.recoveryEnvelope));
+    active = { dek: opened.dek, masterPassword, masterKey: opened.masterKey };
+    return opened.records;
+  }
   function lock() { active = null; }
   function getCloudSnapshot() { return parseStored(store, CLOUD_KEY); }
   function hasV2Vault() { return !!store.getItem(LOCAL_KEY); }
 
-  return Object.freeze({ create, migrateUnlockedV1, unlock, recover, restoreFromCloud, changeMasterPassword, rotateRecoveryKey, lock, saveRecords, getCloudSnapshot, hasV2Vault });
+  return Object.freeze({ create, migrateUnlockedV1, unlock, recover, openCloudSnapshot, applyCloudSnapshot, adoptCloudRecoveryEnvelope, restoreFromCloud, exportEncryptedBackup, inspectEncryptedBackup, restoreEncryptedBackup, changeMasterPassword, rotateRecoveryKey, lock, saveRecords, getCloudSnapshot, hasV2Vault });
 }
 
 export const PASSKEEP_V2_STORAGE_KEYS = Object.freeze({ LOCAL_KEY, CLOUD_KEY, PENDING_KEY, VERSION_KEY });

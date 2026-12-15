@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+const appVersion=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version;
 const path='android/app/build.gradle';
 if(!existsSync(path)) throw new Error('android/app/build.gradle absent; exécutez npx cap add android avant ce script.');
 let s=await readFile(path,'utf8');
@@ -25,7 +26,7 @@ if(!s.includes('signingConfigs')) {
     }`);
 }
 if(!s.includes('signingConfig signingConfigs.release')) s=s.replace(/buildTypes\s*\{\s*release\s*\{/, `buildTypes {\n        release {\n            signingConfig signingConfigs.release`);
-s=s.replace(/versionCode\s+\d+/, 'versionCode project.findProperty("versionCode")?.toInteger() ?: 1').replace(/versionName\s+"[^"]+"/, 'versionName "2.0.0"');
+s=s.replace(/versionCode\s+\d+/, 'versionCode project.findProperty("versionCode")?.toInteger() ?: 1').replace(/versionName\s+"[^"]+"/, `versionName "${appVersion}"`);
 await writeFile(path,s);
 
 import { mkdir } from 'node:fs/promises';
